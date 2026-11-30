@@ -22,17 +22,17 @@
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
     <widget class="QLabel" name="lblExpression">
-     <property name="minimumSize">
-      <size>
-       <width>0</width>
-       <height>24</height>
-      </size>
-     </property>
      <property name="sizePolicy">
       <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
        <horstretch>0</horstretch>
        <verstretch>0</verstretch>
       </sizepolicy>
+     </property>
+     <property name="minimumSize">
+      <size>
+       <width>0</width>
+       <height>24</height>
+      </size>
      </property>
      <property name="text">
       <string/>
@@ -43,11 +43,11 @@
     </widget>
    </item>
    <item>
-    <layout class="QGridLayout" name="gridLayout_2" rowstretch="0,0" columnstretch="0">
+    <layout class="QGridLayout" name="gridLayout_2" rowstretch="0,0" columnstretch="0,0">
      <property name="spacing">
       <number>1</number>
      </property>
-     <item row="1" column="0">
+     <item row="1" column="1">
       <layout class="QGridLayout" name="gridLayout">
        <property name="leftMargin">
         <number>1</number>
@@ -1071,7 +1071,7 @@
        </item>
       </layout>
      </item>
-     <item row="0" column="0">
+     <item row="0" column="1">
       <widget class="QLineEdit" name="display">
        <property name="enabled">
         <bool>true</bool>
@@ -1109,6 +1109,9 @@
         <bool>true</bool>
        </property>
       </widget>
+     </item>
+     <item row="0" column="0">
+      <layout class="QFormLayout" name="formLayout"/>
      </item>
     </layout>
    </item>
