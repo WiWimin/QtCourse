@@ -1,0 +1,35 @@
+# 编译产物
+build/
+build*/
+*.o
+*.obj
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+Makefile
+Makefile.*
+*.exe
+*.dll
+
+# 运行与测试产物
+*.log
+*.log.err
+server_test.log
+server_test.log.err
+
+# 调试过程留下的临时文件（不参与提交）
+dbg.txt
+out.txt
+err*.txt
+gdb*.txt
+pooltest/
+shot*.ps1
+resize_test.ps1
+shots*/
+
+# 编辑器
+.vscode/
+.qtc_clangd/
+*.user
+*.pro.user
