@@ -5,7 +5,7 @@
 
 class QTableView;
 class QSqlTableModel;
-class QLabel;
+class StatChip;
 
 /*
  * 科室管理页面（选做功能）
@@ -36,7 +36,7 @@ private:
 
     QSqlTableModel *m_model;
     QTableView     *m_tableView;
-    QLabel         *m_lblStatus;
+    StatChip       *m_chip;     // 页头数量胶囊
 };
 
 #endif // DEPTMANAGEWIDGET_H

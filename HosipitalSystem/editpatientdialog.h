@@ -51,6 +51,7 @@ private:
     QDoubleSpinBox *m_spinHeight;
     QDoubleSpinBox *m_spinWeight;
     QLineEdit      *m_editMobile;
+    QLabel         *m_lblHeadTitle;   // 对话框内的标题文字（随模式变化）
     QLabel         *m_lblAgeHint;
     QLabel         *m_lblError;
 

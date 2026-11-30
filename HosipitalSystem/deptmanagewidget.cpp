@@ -1,14 +1,20 @@
 #include "deptmanagewidget.h"
 
+#include "appicons.h"
 #include "dbhelper.h"
+#include "statchip.h"
 
+#include <QFont>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSize>
 #include <QSqlError>
 #include <QSqlTableModel>
 #include <QTableView>
@@ -20,35 +26,43 @@ DeptManageWidget::DeptManageWidget(QWidget *parent)
     setObjectName("Page");
 
     QVBoxLayout *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(20, 16, 20, 12);
-    layout->setSpacing(12);
+    layout->setContentsMargins(28, 24, 28, 20);
+    layout->setSpacing(16);
 
-    QHBoxLayout *toolbar = new QHBoxLayout();
-    toolbar->setSpacing(8);
-    QLabel *hint = new QLabel("科室是医生所属部门，被医生引用的科室不能删除", this);
-    hint->setObjectName("HintLabel");
+    // ================= 工具条：数量胶囊 + 右侧图标按钮组 =================
+    QFrame *toolbarCard = new QFrame(this);
+    toolbarCard->setObjectName("ToolbarCard");
 
-    QPushButton *btnAdd = new QPushButton("新增科室", this);
-    btnAdd->setObjectName("PrimaryButton");
-    QPushButton *btnEdit = new QPushButton("修改名称", this);
-    QPushButton *btnDelete = new QPushButton("删除", this);
-    btnDelete->setObjectName("DangerButton");
-    QPushButton *btnRefresh = new QPushButton("刷新", this);
+    QHBoxLayout *toolbar = new QHBoxLayout(toolbarCard);
+    toolbar->setContentsMargins(14, 10, 14, 10);
+    toolbar->setSpacing(10);
 
-    foreach (QPushButton *btn, QList<QPushButton*>() << btnAdd << btnEdit << btnDelete << btnRefresh)
+    m_chip = new StatChip(AppIcons::Department, QColor("#F59E0B"), toolbarCard);
+
+    auto makeAction = [&](AppIcons::Glyph glyph, const QColor &iconColor,
+                          const QString &tip, const QString &objName) -> QPushButton *
     {
-        btn->setFixedHeight(34);
-        btn->setMinimumWidth(90);
+        QPushButton *btn = new QPushButton(toolbarCard);
+        btn->setObjectName(objName);
+        btn->setIcon(QIcon(AppIcons::pixmap(glyph, 18, iconColor)));
+        btn->setIconSize(QSize(18, 18));
+        btn->setToolTip(tip);
         btn->setCursor(Qt::PointingHandCursor);
-    }
+        return btn;
+    };
 
-    toolbar->addWidget(hint);
+    QPushButton *btnAdd     = makeAction(AppIcons::Add,     Qt::white,        "新增科室", "PrimaryAction");
+    QPushButton *btnEdit    = makeAction(AppIcons::Edit,    QColor("#2563EB"), "修改科室名称", "ActionButton");
+    QPushButton *btnDelete  = makeAction(AppIcons::Delete,  QColor("#DC2626"), "删除科室", "DangerAction");
+    QPushButton *btnRefresh = makeAction(AppIcons::Refresh, QColor("#2563EB"), "刷新列表", "ActionButton");
+
+    toolbar->addWidget(m_chip);
     toolbar->addStretch(1);
     toolbar->addWidget(btnAdd);
     toolbar->addWidget(btnEdit);
     toolbar->addWidget(btnDelete);
     toolbar->addWidget(btnRefresh);
-    layout->addLayout(toolbar);
+    layout->addWidget(toolbarCard);
 
     m_model = new QSqlTableModel(this, DBHelper::getInstance()->database());
     m_model->setTable("Department");
@@ -61,14 +75,11 @@ DeptManageWidget::DeptManageWidget(QWidget *parent)
     m_tableView->setAlternatingRowColors(true);
     m_tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);  // 统一走按钮编辑
     m_tableView->verticalHeader()->setVisible(false);
-    m_tableView->verticalHeader()->setDefaultSectionSize(32);
+    m_tableView->verticalHeader()->setDefaultSectionSize(38);
     m_tableView->horizontalHeader()->setStretchLastSection(true);
     m_tableView->horizontalHeader()->setHighlightSections(false);
+    m_tableView->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     layout->addWidget(m_tableView, 1);
-
-    m_lblStatus = new QLabel(this);
-    m_lblStatus->setObjectName("HintLabel");
-    layout->addWidget(m_lblStatus);
 
     connect(btnAdd, &QPushButton::clicked, this, &DeptManageWidget::onAdd);
     connect(btnEdit, &QPushButton::clicked, this, &DeptManageWidget::onEdit);
@@ -101,7 +112,8 @@ void DeptManageWidget::refreshTable()
 
 void DeptManageWidget::updateStatus()
 {
-    m_lblStatus->setText(QString("共 %1 个科室").arg(m_model->rowCount()));
+    // 科室数量放进页头胶囊里，页面底部不再保留灰色说明文字
+    m_chip->setText(QString("%1 个科室").arg(m_model->rowCount()));
 }
 
 QString DeptManageWidget::selectedDepartmentId() const

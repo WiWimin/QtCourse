@@ -9,6 +9,7 @@ class PatientTableModel;
 class QLineEdit;
 class QLabel;
 class QPushButton;
+class StatChip;
 
 /*
  * 患者管理页面（View 层）
@@ -54,6 +55,7 @@ private:
     QTableView      *m_tableView;
     PatientTableModel *m_model;
     QLabel          *m_lblStatus;
+    StatChip        *m_chip;            // 页头的数量胶囊（共 N 位患者 / N 条结果）
     QString          m_currentKeyword;   // 当前生效的查询关键字
 };
 

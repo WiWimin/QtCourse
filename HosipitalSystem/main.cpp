@@ -44,6 +44,22 @@ static int runShots()
     LoginWidget login;
     shoot(&login, "01_登录页");
 
+    // 整个主窗口（含顶栏、状态栏），模拟登录后停在“工作台”的效果
+    {
+        MainWindow mainWin;
+        mainWin.resize(1120, 740);
+        mainWin.show();
+        for (int i = 0; i < 6; ++i)
+            QApplication::processEvents();
+        QMetaObject::invokeMethod(&mainWin, "onLoginSuccess", Qt::DirectConnection,
+                                  Q_ARG(QString, QString("U001")),
+                                  Q_ARG(QString, QString("管理员")));
+        for (int i = 0; i < 6; ++i)
+            QApplication::processEvents();
+        mainWin.grab().save(dir + "/00_主窗口全景.png");
+        mainWin.hide();
+    }
+
     HomeWidget home;
     shoot(&home, "02_欢迎页");
 

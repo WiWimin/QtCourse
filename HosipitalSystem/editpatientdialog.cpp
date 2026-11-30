@@ -1,16 +1,21 @@
 #include "editpatientdialog.h"
 
+#include "appicons.h"
+
 #include <QComboBox>
 #include <QDate>
 #include <QDateEdit>
 #include <QDateTime>
 #include <QDoubleSpinBox>
+#include <QFont>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QSize>
 #include <QVBoxLayout>
 
 EditPatientDialog::EditPatientDialog(QWidget *parent)
@@ -23,6 +28,27 @@ EditPatientDialog::EditPatientDialog(QWidget *parent)
     QVBoxLayout *layout = new QVBoxLayout(this);
     layout->setContentsMargins(26, 20, 26, 18);
     layout->setSpacing(12);
+
+    // ---------------- 顶部标题行：圆形图标 + 标题 ----------------
+    QHBoxLayout *headRow = new QHBoxLayout();
+    headRow->setSpacing(10);
+
+    QLabel *headIcon = new QLabel(this);
+    headIcon->setPixmap(AppIcons::badge(AppIcons::Patient, 34, QColor("#2563EB")));
+    headIcon->setFixedSize(34, 34);
+
+    m_lblHeadTitle = new QLabel("新增患者信息", this);
+    QFont headFont = m_lblHeadTitle->font();
+    headFont.setPointSize(15);
+    headFont.setBold(true);
+    m_lblHeadTitle->setFont(headFont);
+    m_lblHeadTitle->setStyleSheet("color:#0F172A;");
+
+    headRow->addWidget(headIcon);
+    headRow->addWidget(m_lblHeadTitle);
+    headRow->addStretch(1);
+    layout->addLayout(headRow);
+    layout->addSpacing(4);
 
     // ---------------- 表单 ----------------
     QFormLayout *form = new QFormLayout();
@@ -45,6 +71,8 @@ EditPatientDialog::EditPatientDialog(QWidget *parent)
     m_comboSex = new QComboBox(this);
     m_comboSex->addItem("男");
     m_comboSex->addItem("女");
+    m_comboSex->setMinimumWidth(120);
+    m_comboSex->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
     m_dateDob = new QDateEdit(this);
     m_dateDob->setCalendarPopup(true);
@@ -57,12 +85,16 @@ EditPatientDialog::EditPatientDialog(QWidget *parent)
     m_spinHeight->setDecimals(1);
     m_spinHeight->setSuffix(" cm");
     m_spinHeight->setValue(170);
+    m_spinHeight->setButtonSymbols(QAbstractSpinBox::NoButtons);   // 去掉老式上下小箭头
+    m_spinHeight->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
     m_spinWeight = new QDoubleSpinBox(this);
     m_spinWeight->setRange(0, 500);
     m_spinWeight->setDecimals(1);
     m_spinWeight->setSuffix(" kg");
     m_spinWeight->setValue(60);
+    m_spinWeight->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    m_spinWeight->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
     m_editMobile = new QLineEdit(this);
     m_editMobile->setPlaceholderText("必填，11 位手机号");
@@ -82,6 +114,7 @@ EditPatientDialog::EditPatientDialog(QWidget *parent)
     // ---------------- 年龄提示（由出生日期自动推算） ----------------
     m_lblAgeHint = new QLabel(this);
     m_lblAgeHint->setObjectName("HintLabel");
+    m_lblAgeHint->setStyleSheet("color:#0F172A; font-weight:bold;");
     layout->addWidget(m_lblAgeHint);
 
     // ---------------- 错误提示 ----------------
@@ -97,6 +130,10 @@ EditPatientDialog::EditPatientDialog(QWidget *parent)
     QPushButton *btnCancel = new QPushButton("取消", this);
     QPushButton *btnSave = new QPushButton("保存", this);
     btnSave->setObjectName("PrimaryButton");
+    btnCancel->setIcon(QIcon(AppIcons::pixmap(AppIcons::Close, 14, QColor("#64748B"))));
+    btnSave->setIcon(QIcon(AppIcons::pixmap(AppIcons::Save, 14, Qt::white)));
+    btnCancel->setIconSize(QSize(14, 14));
+    btnSave->setIconSize(QSize(14, 14));
     btnCancel->setFixedSize(100, 34);
     btnSave->setFixedSize(100, 34);
     btnSave->setDefault(true);
@@ -118,6 +155,7 @@ void EditPatientDialog::setMode(Mode mode)
     if (mode == EditMode)
     {
         setWindowTitle("修改患者信息");
+        m_lblHeadTitle->setText("修改患者信息");
         m_editId->setReadOnly(true);      // 主键不允许修改
         m_editId->setToolTip("患者编号是主键，修改时不可更改");
         m_editName->setFocus();
@@ -125,6 +163,7 @@ void EditPatientDialog::setMode(Mode mode)
     else
     {
         setWindowTitle("新增患者信息");
+        m_lblHeadTitle->setText("新增患者信息");
         m_editId->setReadOnly(false);
     }
 }
@@ -158,7 +197,7 @@ PatientInfo EditPatientDialog::patientInfo() const
 void EditPatientDialog::onDobChanged()
 {
     const int age = ageFromDate(m_dateDob->date());
-    m_lblAgeHint->setText(QString("按出生日期自动计算年龄：%1 岁").arg(age));
+    m_lblAgeHint->setText(QString("年龄：%1 岁").arg(age));
 }
 
 /*

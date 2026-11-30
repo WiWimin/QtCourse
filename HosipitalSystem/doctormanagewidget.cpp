@@ -1,13 +1,19 @@
 #include "doctormanagewidget.h"
 
+#include "appicons.h"
 #include "dbhelper.h"
 #include "doctordialog.h"
+#include "statchip.h"
 
+#include <QFont>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSize>
 #include <QSqlError>
 #include <QSqlQueryModel>
 #include <QTableView>
@@ -19,35 +25,43 @@ DoctorManageWidget::DoctorManageWidget(QWidget *parent)
     setObjectName("Page");
 
     QVBoxLayout *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(20, 16, 20, 12);
-    layout->setSpacing(12);
+    layout->setContentsMargins(28, 24, 28, 20);
+    layout->setSpacing(16);
 
-    QHBoxLayout *toolbar = new QHBoxLayout();
-    toolbar->setSpacing(8);
-    QLabel *hint = new QLabel("医生所属科室从科室表中读取，保证外键合法", this);
-    hint->setObjectName("HintLabel");
+    // ================= 工具条：数量胶囊 + 右侧图标按钮组 =================
+    QFrame *toolbarCard = new QFrame(this);
+    toolbarCard->setObjectName("ToolbarCard");
 
-    QPushButton *btnAdd = new QPushButton("添加医生", this);
-    btnAdd->setObjectName("PrimaryButton");
-    QPushButton *btnEdit = new QPushButton("修改", this);
-    QPushButton *btnDelete = new QPushButton("删除", this);
-    btnDelete->setObjectName("DangerButton");
-    QPushButton *btnRefresh = new QPushButton("刷新", this);
+    QHBoxLayout *toolbar = new QHBoxLayout(toolbarCard);
+    toolbar->setContentsMargins(14, 10, 14, 10);
+    toolbar->setSpacing(10);
 
-    foreach (QPushButton *btn, QList<QPushButton*>() << btnAdd << btnEdit << btnDelete << btnRefresh)
+    m_chip = new StatChip(AppIcons::Doctor, QColor("#0EA5A4"), toolbarCard);
+
+    auto makeAction = [&](AppIcons::Glyph glyph, const QColor &iconColor,
+                          const QString &tip, const QString &objName) -> QPushButton *
     {
-        btn->setFixedHeight(34);
-        btn->setMinimumWidth(90);
+        QPushButton *btn = new QPushButton(toolbarCard);
+        btn->setObjectName(objName);
+        btn->setIcon(QIcon(AppIcons::pixmap(glyph, 18, iconColor)));
+        btn->setIconSize(QSize(18, 18));
+        btn->setToolTip(tip);
         btn->setCursor(Qt::PointingHandCursor);
-    }
+        return btn;
+    };
 
-    toolbar->addWidget(hint);
+    QPushButton *btnAdd     = makeAction(AppIcons::Add,     Qt::white,        "添加医生", "PrimaryAction");
+    QPushButton *btnEdit    = makeAction(AppIcons::Edit,    QColor("#2563EB"), "修改医生信息", "ActionButton");
+    QPushButton *btnDelete  = makeAction(AppIcons::Delete,  QColor("#DC2626"), "删除医生", "DangerAction");
+    QPushButton *btnRefresh = makeAction(AppIcons::Refresh, QColor("#2563EB"), "刷新列表", "ActionButton");
+
+    toolbar->addWidget(m_chip);
     toolbar->addStretch(1);
     toolbar->addWidget(btnAdd);
     toolbar->addWidget(btnEdit);
     toolbar->addWidget(btnDelete);
     toolbar->addWidget(btnRefresh);
-    layout->addLayout(toolbar);
+    layout->addWidget(toolbarCard);
 
     // QSqlQueryModel 使用 Qt 默认连接（DBHelper 把数据库注册在默认连接上），
     // 因此这里不需要（也没有）带数据库参数的构造函数。
@@ -60,15 +74,12 @@ DoctorManageWidget::DoctorManageWidget(QWidget *parent)
     m_tableView->setAlternatingRowColors(true);
     m_tableView->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_tableView->verticalHeader()->setVisible(false);
-    m_tableView->verticalHeader()->setDefaultSectionSize(32);
+    m_tableView->verticalHeader()->setDefaultSectionSize(38);
     // 让最后一列（所属科室）自动占满右侧，表格不会留下大片空白
     m_tableView->horizontalHeader()->setStretchLastSection(true);
     m_tableView->horizontalHeader()->setHighlightSections(false);
+    m_tableView->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     layout->addWidget(m_tableView, 1);
-
-    m_lblStatus = new QLabel(this);
-    m_lblStatus->setObjectName("HintLabel");
-    layout->addWidget(m_lblStatus);
 
     connect(btnAdd, &QPushButton::clicked, this, &DoctorManageWidget::onAdd);
     connect(btnEdit, &QPushButton::clicked, this, &DoctorManageWidget::onEdit);
@@ -119,7 +130,8 @@ void DoctorManageWidget::refreshTable()
 
 void DoctorManageWidget::updateStatus()
 {
-    m_lblStatus->setText(QString("共 %1 位医生").arg(m_model->rowCount()));
+    // 医生数量放进页头胶囊里
+    m_chip->setText(QString("%1 位医生").arg(m_model->rowCount()));
 }
 
 QString DoctorManageWidget::selectedDoctorId() const

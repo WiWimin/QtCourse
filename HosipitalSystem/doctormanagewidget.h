@@ -5,7 +5,7 @@
 
 class QTableView;
 class QSqlQueryModel;
-class QLabel;
+class StatChip;
 
 /*
  * 医生管理页面（选做功能）
@@ -36,7 +36,7 @@ private:
 
     QSqlQueryModel *m_model;
     QTableView     *m_tableView;
-    QLabel         *m_lblStatus;
+    StatChip       *m_chip;     // 页头数量胶囊
 };
 
 #endif // DOCTORMANAGEWIDGET_H

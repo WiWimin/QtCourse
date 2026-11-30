@@ -7,6 +7,7 @@ class QStackedWidget;
 class QToolBar;
 class QToolButton;
 class QLabel;
+class QFrame;
 
 class LoginWidget;
 class HomeWidget;
@@ -48,7 +49,10 @@ private:
     QToolButton   *m_btnBack;
     QToolButton   *m_btnLogout;
     QLabel        *m_lblTitle;
-    QLabel        *m_lblUser;
+    QLabel        *m_lblUser;      // 顶栏用户胶囊里的姓名
+    QLabel        *m_lblFooterUser; // 状态栏右侧的当前用户
+    QLabel        *m_lblAvatar;    // 顶栏用户胶囊里的圆形文字头像
+    QFrame        *m_userChip;     // 顶栏右侧的“头像 + 姓名”胶囊
 
     LoginWidget         *m_loginPage;
     HomeWidget          *m_homePage;

@@ -1,112 +1,126 @@
 #include "loginwidget.h"
-#include "registerdialog.h"
-#include "dbhelper.h"
 
-#include <QGridLayout>
+#include "appicons.h"
+#include "dbhelper.h"
+#include "registerdialog.h"
+
+#include <QFont>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLinearGradient>
+#include <QPaintEvent>
+#include <QPainter>
 #include <QPushButton>
 #include <QVBoxLayout>
-#include <QFont>
 
 LoginWidget::LoginWidget(QWidget *parent)
     : QWidget(parent)
 {
-    setObjectName("Page");
+    setObjectName("LoginPage");
 
     // 外层：上下弹簧 + 居中卡片
     QVBoxLayout *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
     outer->addStretch(1);
 
     QFrame *card = new QFrame(this);
     card->setObjectName("Card");
-    card->setFixedWidth(470);
+    card->setFixedWidth(400);
 
     QVBoxLayout *cardLayout = new QVBoxLayout(card);
-    cardLayout->setContentsMargins(36, 28, 36, 32);
-    cardLayout->setSpacing(10);
+    cardLayout->setContentsMargins(40, 34, 40, 30);
+    cardLayout->setSpacing(0);
 
-    // ---------- 标题 ----------
+    // ---------- Logo + 标题 ----------
+    QLabel *logo = new QLabel(card);
+    logo->setPixmap(AppIcons::badge(AppIcons::Cross, 64, QColor("#2563EB")));
+    logo->setFixedSize(64, 64);
+    logo->setStyleSheet("background:transparent;");
+    cardLayout->addWidget(logo, 0, Qt::AlignHCenter);
+    cardLayout->addSpacing(16);
+
     QLabel *title = new QLabel("欢迎使用诊疗测试系统", card);
     QFont titleFont = title->font();
-    titleFont.setPointSize(18);
+    titleFont.setPointSize(19);
     titleFont.setBold(true);
     title->setFont(titleFont);
     title->setAlignment(Qt::AlignCenter);
-
-    QLabel *subtitle = new QLabel("医院诊疗患者信息管理系统", card);
-    subtitle->setObjectName("HintLabel");
-    subtitle->setAlignment(Qt::AlignCenter);
-
+    title->setStyleSheet("color:#0F172A; background:transparent;");
     cardLayout->addWidget(title);
-    cardLayout->addWidget(subtitle);
-    cardLayout->addSpacing(18);
+    cardLayout->addSpacing(26);
 
-    // ---------- 表单 ----------
-    QGridLayout *form = new QGridLayout();
-    form->setHorizontalSpacing(12);
-    form->setVerticalSpacing(14);
-
-    QLabel *lblUser = new QLabel("用户名：", card);
-    lblUser->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-
+    // ---------- 用户名（左侧带人像图标，省略“用户名：”文字标签） ----------
     m_editUser = new QLineEdit(card);
+    m_editUser->setObjectName("LoginInput");
     m_editUser->setPlaceholderText("请输入用户名");
-    m_editUser->setText("admin");          // 方便课堂演示
-    m_editUser->setFixedHeight(34);
+    m_editUser->setText("admin");                 // 方便课堂演示
+    m_editUser->setClearButtonEnabled(true);
+    m_editUser->addAction(AppIcons::icon(AppIcons::User, QColor("#64748B"), 17),
+                          QLineEdit::LeadingPosition);
+    cardLayout->addWidget(m_editUser);
+    cardLayout->addSpacing(12);
 
-    QLabel *lblPwd = new QLabel("密码：", card);
-    lblPwd->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-
+    // ---------- 密码（左侧带锁图标） ----------
     m_editPwd = new QLineEdit(card);
+    m_editPwd->setObjectName("LoginInput");
     m_editPwd->setPlaceholderText("请输入密码");
-    m_editPwd->setText("123456");          // 方便课堂演示
+    m_editPwd->setText("123456");                 // 方便课堂演示
     m_editPwd->setEchoMode(QLineEdit::Password);
-    m_editPwd->setFixedHeight(34);
+    m_editPwd->addAction(AppIcons::icon(AppIcons::Lock, QColor("#64748B"), 17),
+                         QLineEdit::LeadingPosition);
+    cardLayout->addWidget(m_editPwd);
+    cardLayout->addSpacing(8);
 
-    form->addWidget(lblUser, 0, 0);
-    form->addWidget(m_editUser, 0, 1);
-    form->addWidget(lblPwd, 1, 0);
-    form->addWidget(m_editPwd, 1, 1);
-    form->setColumnMinimumWidth(0, 70);
-    form->setColumnStretch(1, 1);
-    cardLayout->addLayout(form);
-
-    // ---------- 错误提示（区分：用户名不存在 / 密码错误 / 数据库未连接） ----------
+    // ---------- 错误 / 成功提示 ----------
     m_lblError = new QLabel("", card);
     m_lblError->setObjectName("ErrorLabel");
     m_lblError->setAlignment(Qt::AlignCenter);
     m_lblError->setMinimumHeight(20);
+    m_lblError->setStyleSheet("background:transparent;");
     cardLayout->addWidget(m_lblError);
+    cardLayout->addSpacing(12);
 
-    // ---------- 按钮 ----------
-    QHBoxLayout *btnRow = new QHBoxLayout();
-    btnRow->addStretch(1);
+    // ---------- 登录按钮（整行宽） ----------
+    m_btnLogin = new QPushButton("登  录", card);
+    m_btnLogin->setObjectName("LoginButton");
+    m_btnLogin->setCursor(Qt::PointingHandCursor);
+    m_btnLogin->setDefault(true);                 // 回车触发
+    cardLayout->addWidget(m_btnLogin);
+    cardLayout->addSpacing(8);
 
-    QPushButton *btnReg = new QPushButton("注册", card);
-    btnReg->setFixedSize(120, 36);
-
-    m_btnLogin = new QPushButton("登录", card);
-    m_btnLogin->setObjectName("PrimaryButton");
-    m_btnLogin->setFixedSize(120, 36);
-    m_btnLogin->setDefault(true);          // 回车时触发默认按钮
-
-    btnRow->addWidget(btnReg);
-    btnRow->addWidget(m_btnLogin);
-    btnRow->addStretch(1);
-    cardLayout->addSpacing(4);
-    cardLayout->addLayout(btnRow);
+    // ---------- 注册入口（文字按钮） ----------
+    QPushButton *btnReg = new QPushButton("注册新账号", card);
+    btnReg->setObjectName("LinkButton");
+    btnReg->setCursor(Qt::PointingHandCursor);
+    cardLayout->addWidget(btnReg, 0, Qt::AlignHCenter);
 
     outer->addWidget(card, 0, Qt::AlignHCenter);
     outer->addStretch(1);
-    setLayout(outer);
 
     // ---------- 信号槽 ----------
     connect(m_btnLogin, &QPushButton::clicked, this, &LoginWidget::onLoginClicked);
     connect(btnReg, &QPushButton::clicked, this, &LoginWidget::onRegisterClicked);
     // 在密码框按回车 = 点登录
     connect(m_editPwd, &QLineEdit::returnPressed, this, &LoginWidget::onLoginClicked);
+}
+
+/*
+ * 背景：淡蓝渐变色块
+ * 卡片是纯白的，背景稍微带点颜色，界面就不会显得“一片死白”。
+ */
+void LoginWidget::paintEvent(QPaintEvent *event)
+{
+    Q_UNUSED(event)
+
+    QPainter painter(this);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+
+    QLinearGradient gradient(rect().topLeft(), rect().bottomRight());
+    gradient.setColorAt(0.0, QColor("#E7F0FF"));
+    gradient.setColorAt(0.45, QColor("#F5F9FF"));
+    gradient.setColorAt(1.0, QColor("#EAF7FF"));
+    painter.fillRect(rect(), gradient);
 }
 
 void LoginWidget::resetInput()
@@ -169,7 +183,7 @@ void LoginWidget::onRegisterClicked()
     {
         m_lblError->setText(QString("账号 %1 注册成功，请登录").arg(dlg.username()));
         // 动态样式优先级高于全局 QSS，用来把错误红字变成成功绿字
-        m_lblError->setStyleSheet("color:#059669;");
+        m_lblError->setStyleSheet("color:#16A34A; background:transparent;");
         m_editUser->setText(dlg.username());
         m_editPwd->setText(dlg.password());
     }
@@ -177,6 +191,6 @@ void LoginWidget::onRegisterClicked()
 
 void LoginWidget::showError(const QString& text)
 {
-    m_lblError->setStyleSheet(QString());   // 恢复全局 QSS 的红色
+    m_lblError->setStyleSheet("background:transparent;");   // 恢复全局 QSS 的红色
     m_lblError->setText(text);
 }

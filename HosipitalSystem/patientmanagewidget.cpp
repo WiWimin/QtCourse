@@ -1,16 +1,22 @@
 #include "patientmanagewidget.h"
 
+#include "appicons.h"
 #include "dbhelper.h"
 #include "editpatientdialog.h"
 #include "patientdelegate.h"
 #include "patienttablemodel.h"
+#include "statchip.h"
 
+#include <QFont>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSize>
 #include <QSqlError>
 #include <QSqlTableModel>
 #include <QTableView>
@@ -22,49 +28,70 @@ PatientManageWidget::PatientManageWidget(QWidget *parent)
     setObjectName("Page");
 
     QVBoxLayout *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(20, 16, 20, 12);
-    layout->setSpacing(12);
+    layout->setContentsMargins(28, 24, 28, 20);
+    layout->setSpacing(16);
 
-    // ================= 顶部操作栏（代码化创建控件） =================
-    QHBoxLayout *toolbar = new QHBoxLayout();
-    toolbar->setSpacing(8);
+    // ================= 工具条：数量胶囊 + 胶囊搜索框 + 图标按钮 =================
+    QFrame *toolbarCard = new QFrame(this);
+    toolbarCard->setObjectName("ToolbarCard");
 
-    m_editSearch = new QLineEdit(this);
+    QHBoxLayout *toolbar = new QHBoxLayout(toolbarCard);
+    toolbar->setContentsMargins(14, 10, 14, 10);
+    toolbar->setSpacing(10);
+
+    m_chip = new StatChip(AppIcons::Patient, QColor("#2563EB"), toolbarCard);
+
+    m_editSearch = new QLineEdit(toolbarCard);
+    m_editSearch->setObjectName("SearchInput");
     m_editSearch->setPlaceholderText("按姓名 / 身份证 / 手机号查询");
     m_editSearch->setClearButtonEnabled(true);
-    m_editSearch->setFixedHeight(34);
-    m_editSearch->setMinimumWidth(240);
+    m_editSearch->setMinimumHeight(38);
+    // 放大镜直接画在输入框里，省掉左侧的“查询：”文字标签
+    m_editSearch->addAction(AppIcons::icon(AppIcons::Search, QColor("#94A3B8"), 16),
+                            QLineEdit::LeadingPosition);
 
-    m_btnSearch = new QPushButton("查找", this);
-    m_btnSearch->setObjectName("PrimaryButton");
-    m_btnSearch->setFixedHeight(34);
-    m_btnSearch->setMinimumWidth(76);
+    m_btnSearch = new QPushButton(toolbarCard);
+    m_btnSearch->setObjectName("PrimaryAction");
+    m_btnSearch->setIcon(QIcon(AppIcons::pixmap(AppIcons::Search, 18, Qt::white)));
+    m_btnSearch->setIconSize(QSize(18, 18));
+    m_btnSearch->setToolTip("查找");
+    m_btnSearch->setCursor(Qt::PointingHandCursor);
 
-    QPushButton *btnAdd = new QPushButton("添加", this);
-    QPushButton *btnEdit = new QPushButton("修改", this);
-    QPushButton *btnDelete = new QPushButton("删除", this);
-    btnDelete->setObjectName("DangerButton");
-    QPushButton *btnRefresh = new QPushButton("刷新", this);
-
-    QList<QPushButton*> actionButtons = QList<QPushButton*>()
-                                        << m_btnSearch << btnAdd << btnEdit
-                                        << btnDelete << btnRefresh;
-    foreach (QPushButton *btn, actionButtons)
+    // 统一生成图标按钮的小工具：图标 + 悬浮提示，不再用“添加/修改…”文字占宽
+    auto makeAction = [&](AppIcons::Glyph glyph, const QColor &iconColor,
+                          const QString &tip, const QString &objName) -> QPushButton *
     {
-        btn->setFixedHeight(34);
-        btn->setMinimumWidth(76);
+        QPushButton *btn = new QPushButton(toolbarCard);
+        btn->setObjectName(objName);
+        btn->setIcon(QIcon(AppIcons::pixmap(glyph, 18, iconColor)));
+        btn->setIconSize(QSize(18, 18));
+        btn->setToolTip(tip);
         btn->setCursor(Qt::PointingHandCursor);
-    }
+        return btn;
+    };
 
+    QPushButton *btnAdd     = makeAction(AppIcons::Add,     Qt::white,     "添加患者", "PrimaryAction");
+    QPushButton *btnEdit    = makeAction(AppIcons::Edit,    QColor("#2563EB"), "修改患者", "ActionButton");
+    QPushButton *btnDelete  = makeAction(AppIcons::Delete,  QColor("#DC2626"), "删除患者", "DangerAction");
+    QPushButton *btnRefresh = makeAction(AppIcons::Refresh, QColor("#2563EB"), "刷新列表", "ActionButton");
+
+    QFrame *divider = new QFrame(toolbarCard);
+    divider->setObjectName("VDivider");
+    divider->setFixedSize(1, 24);
+
+    toolbar->addWidget(m_chip);
+    toolbar->addSpacing(4);
     toolbar->addWidget(m_editSearch, 1);
     toolbar->addWidget(m_btnSearch);
-    toolbar->addSpacing(8);
+    toolbar->addSpacing(4);
+    toolbar->addWidget(divider);
+    toolbar->addSpacing(4);
     toolbar->addWidget(btnAdd);
     toolbar->addWidget(btnEdit);
     toolbar->addWidget(btnDelete);
     toolbar->addWidget(btnRefresh);
 
-    layout->addLayout(toolbar);
+    layout->addWidget(toolbarCard);
 
     // ================= 表格：QTableView + QSqlTableModel =================
     m_model = new PatientTableModel(this, DBHelper::getInstance()->database());
@@ -83,19 +110,21 @@ PatientManageWidget::PatientManageWidget(QWidget *parent)
                                  QAbstractItemView::EditKeyPressed |
                                  QAbstractItemView::SelectedClicked);
     m_tableView->verticalHeader()->setVisible(false);
-    m_tableView->verticalHeader()->setDefaultSectionSize(30);
+    m_tableView->verticalHeader()->setDefaultSectionSize(38);   // 行高稍大，表格更透气
     m_tableView->horizontalHeader()->setHighlightSections(false);
     m_tableView->horizontalHeader()->setStretchLastSection(true);
+    m_tableView->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     // 自定义代理：负责性别、出生日期两列的编辑器
     PatientDelegate *delegate = new PatientDelegate(this);
     m_tableView->setItemDelegate(delegate);
-    m_tableView->setToolTip("双击“性别”或“出生日期”单元格可直接编辑，其余字段请用“修改”按钮");
+    m_tableView->setToolTip("双击“性别”或“出生日期”单元格可直接编辑，其余字段请用修改按钮");
 
     layout->addWidget(m_tableView, 1);
 
-    // ================= 底部状态行 =================
+    // ================= 底部状态行（查询无结果等提示用） =================
     m_lblStatus = new QLabel(this);
-    m_lblStatus->setObjectName("HintLabel");
+    m_lblStatus->setObjectName("StatusLabel");
+    m_lblStatus->setMinimumHeight(18);
     layout->addWidget(m_lblStatus);
 
     // ================= 信号槽 =================
@@ -109,6 +138,7 @@ PatientManageWidget::PatientManageWidget(QWidget *parent)
     connect(delegate, &QAbstractItemDelegate::closeEditor,
             this, &PatientManageWidget::onEditorClosed);
     reloadData();
+    m_tableView->setFocus();      // 进入页面时焦点给表格，搜索框不会一直亮着蓝边
 }
 
 // ---------------- 数据加载 ----------------
@@ -138,6 +168,9 @@ void PatientManageWidget::refreshTable()
     }
     applyHeaderTitles();
     applyColumnWidths();
+    // 重新查询后清掉“当前项”，避免表格一出现就有一圈虚线焦点框
+    m_tableView->clearSelection();
+    m_tableView->setCurrentIndex(QModelIndex());
     updateStatus();
 }
 
@@ -155,10 +188,10 @@ void PatientManageWidget::applyColumnWidths()
     if (m_model->columnCount() == 0)
         return;
     m_tableView->setColumnWidth(PatientDelegate::ColId, 90);
-    m_tableView->setColumnWidth(PatientDelegate::ColIdCard, 160);
+    m_tableView->setColumnWidth(PatientDelegate::ColIdCard, 178);
     m_tableView->setColumnWidth(PatientDelegate::ColName, 80);
     m_tableView->setColumnWidth(PatientDelegate::ColSex, 60);
-    m_tableView->setColumnWidth(PatientDelegate::ColDob, 100);
+    m_tableView->setColumnWidth(PatientDelegate::ColDob, 112);
     m_tableView->setColumnWidth(PatientDelegate::ColHeight, 80);
     m_tableView->setColumnWidth(PatientDelegate::ColWeight, 80);
     m_tableView->setColumnWidth(PatientDelegate::ColMobile, 115);
@@ -166,13 +199,19 @@ void PatientManageWidget::applyColumnWidths()
     m_tableView->setColumnWidth(PatientDelegate::ColCreated, 145);
 }
 
+/*
+ * 状态显示：数量只放在页头的胶囊里，底部那行只留“查不到”之类的异常提示，
+ * 避免正文下面出现一行灰扑扑的说明文字。
+ */
 void PatientManageWidget::updateStatus()
 {
+    const int rows = m_model->rowCount();
+    m_lblStatus->clear();
+
     if (m_currentKeyword.isEmpty())
-        m_lblStatus->setText(QString("共 %1 条患者记录").arg(m_model->rowCount()));
+        m_chip->setText(QString("%1 位患者").arg(rows));
     else
-        m_lblStatus->setText(QString("查询“%1”共 %2 条记录")
-                             .arg(m_currentKeyword).arg(m_model->rowCount()));
+        m_chip->setText(QString("%1 条结果").arg(rows));
 }
 
 // ---------------- 查询 ----------------

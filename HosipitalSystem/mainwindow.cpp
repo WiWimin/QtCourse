@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 
+#include "appicons.h"
 #include "dbhelper.h"
 #include "doctormanagewidget.h"
 #include "deptmanagewidget.h"
@@ -7,9 +8,12 @@
 #include "loginwidget.h"
 #include "patientmanagewidget.h"
 
+#include <QFrame>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
+#include <QSize>
 #include <QStackedWidget>
 #include <QStatusBar>
 #include <QToolBar>
@@ -21,8 +25,8 @@ MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
     setWindowTitle("医院诊疗患者信息管理系统");
-    resize(920, 640);
-    setMinimumSize(860, 560);
+    resize(1000, 680);
+    setMinimumSize(900, 600);
 
     buildToolBar();
 
@@ -34,18 +38,33 @@ MainWindow::MainWindow(QWidget *parent)
     buildPages();
 
     // ---------- 状态栏：左侧学号姓名（实验要求），右侧当前登录用户 ----------
-    QLabel *devInfo = new QLabel("学号：2024414290102　　姓名：陈福明", this);
-    statusBar()->addWidget(devInfo);
+    QWidget *devBox = new QWidget(this);
+    QHBoxLayout *devLayout = new QHBoxLayout(devBox);
+    devLayout->setContentsMargins(0, 0, 0, 0);
+    devLayout->setSpacing(6);
 
-    m_lblUser = new QLabel("当前用户：未登录", this);
-    statusBar()->addPermanentWidget(m_lblUser);
+    QLabel *devIcon = new QLabel(devBox);
+    devIcon->setPixmap(AppIcons::pixmap(AppIcons::User, 14, QColor("#64748B")));
+    devIcon->setFixedSize(14, 14);
+
+    QLabel *devInfo = new QLabel("学号：2024414290102　　姓名：陈福明", devBox);
+    devInfo->setObjectName("DevInfo");
+
+    devLayout->addWidget(devIcon);
+    devLayout->addWidget(devInfo);
+    devLayout->addStretch(1);
+    statusBar()->addWidget(devBox);
+
+    m_lblFooterUser = new QLabel("当前用户：未登录", this);
+    m_lblFooterUser->setObjectName("DevInfo");
+    statusBar()->addPermanentWidget(m_lblFooterUser);
 
     // 初始停留在登录页
     showPage(m_loginPage, "登录", false);
 }
 
 /*
- * 顶部工具栏：返回按钮 + 页面标题 + 退出登录
+ * 顶部工具栏：Logo + 系统名 + 返回 + 页面标题 + 用户胶囊 + 退出
  * 全部用代码创建控件（实验要求“采用代码化方法添加控件”）
  */
 void MainWindow::buildToolBar()
@@ -55,32 +74,70 @@ void MainWindow::buildToolBar()
     m_toolBar->setMovable(false);
     m_toolBar->setFloatable(false);
     m_toolBar->setContextMenuPolicy(Qt::PreventContextMenu);
+    m_toolBar->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    m_toolBar->setIconSize(QSize(18, 18));
 
-    // 用一个水平布局容器让标题真正居中
+    // 用一个水平布局容器铺满整条工具栏，标题才能真正居中
     QWidget *holder = new QWidget(m_toolBar);
     holder->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
     QHBoxLayout *h = new QHBoxLayout(holder);
     h->setContentsMargins(4, 0, 4, 0);
-    h->setSpacing(8);
+    h->setSpacing(10);
 
+    // ---- 左：圆形十字 Logo + 系统名 ----
+    QLabel *logo = new QLabel(holder);
+    logo->setPixmap(AppIcons::badge(AppIcons::Cross, 28, QColor("#2563EB")));
+    logo->setFixedSize(28, 28);
+
+    QLabel *appName = new QLabel("诊疗系统", holder);
+    appName->setObjectName("AppName");
+
+    // ---- 返回按钮：只用图标，悬停时出现浅蓝底 ----
     m_btnBack = new QToolButton(holder);
-    m_btnBack->setText("← 返回");
-    m_btnBack->setFixedWidth(90);
+    m_btnBack->setObjectName("IconButton");
+    m_btnBack->setIcon(AppIcons::icon(AppIcons::Back, QColor("#2563EB")));
+    m_btnBack->setIconSize(QSize(18, 18));
+    m_btnBack->setToolTip("返回上一页");
     m_btnBack->setCursor(Qt::PointingHandCursor);
 
+    // ---- 中：当前页面标题 ----
     m_lblTitle = new QLabel("登录", holder);
     m_lblTitle->setObjectName("PageTitle");
     m_lblTitle->setAlignment(Qt::AlignCenter);
     m_lblTitle->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
+    // ---- 右：用户胶囊（圆形文字头像 + 姓名） ----
+    m_userChip = new QFrame(holder);
+    m_userChip->setObjectName("UserChip");
+    QHBoxLayout *chipLayout = new QHBoxLayout(m_userChip);
+    chipLayout->setContentsMargins(5, 3, 12, 3);
+    chipLayout->setSpacing(8);
+
+    m_lblAvatar = new QLabel(m_userChip);
+    m_lblAvatar->setFixedSize(26, 26);
+    m_lblAvatar->setStyleSheet("background:transparent;");
+
+    m_lblUser = new QLabel("未登录", m_userChip);
+
+    chipLayout->addWidget(m_lblAvatar);
+    chipLayout->addWidget(m_lblUser);
+    m_userChip->setVisible(false);          // 登录前不显示
+
+    // ---- 右：退出登录（图标按钮） ----
     m_btnLogout = new QToolButton(holder);
-    m_btnLogout->setText("退出");
-    m_btnLogout->setFixedWidth(90);
+    m_btnLogout->setObjectName("IconButton");
+    m_btnLogout->setIcon(AppIcons::icon(AppIcons::Logout, QColor("#DC2626")));
+    m_btnLogout->setIconSize(QSize(18, 18));
+    m_btnLogout->setToolTip("退出登录");
     m_btnLogout->setCursor(Qt::PointingHandCursor);
 
+    h->addWidget(logo);
+    h->addWidget(appName);
+    h->addSpacing(8);
     h->addWidget(m_btnBack);
     h->addWidget(m_lblTitle, 1);
+    h->addWidget(m_userChip);
     h->addWidget(m_btnLogout);
 
     m_toolBar->addWidget(holder);
@@ -125,14 +182,22 @@ void MainWindow::showPage(QWidget *page, const QString& title, bool canGoBack)
     m_stack->setCurrentWidget(page);
     m_lblTitle->setText(title);
     m_btnBack->setVisible(canGoBack);
+    // 登录页上的退出按钮等于“关闭程序”，其它页面才是“退出登录”
+    m_btnLogout->setToolTip(page == m_loginPage ? "关闭程序" : "退出登录");
 }
 
 void MainWindow::onLoginSuccess(const QString& userId, const QString& fullName)
 {
     Q_UNUSED(userId)
-    m_lblUser->setText(QString("当前用户：%1").arg(fullName));
-    m_btnLogout->setText("退出登录");
-    showPage(m_homePage, "欢迎", true);
+
+    // 顶栏用户胶囊：圆形文字头像 + 姓名
+    m_lblUser->setText(fullName);
+    m_lblAvatar->setPixmap(AppIcons::letterAvatar(fullName, 26, QColor("#2563EB")));
+    m_userChip->setVisible(true);
+
+    m_lblFooterUser->setText(QString("当前用户：%1").arg(fullName));
+    m_homePage->setUserName(fullName);
+    showPage(m_homePage, "工作台", false);   // 主页不显示返回箭头（它下面的退出图标已经能退出）
 }
 
 void MainWindow::showHome()
@@ -143,7 +208,8 @@ void MainWindow::showHome()
         showPage(m_loginPage, "登录", false);
         return;
     }
-    showPage(m_homePage, "欢迎", true);
+    m_homePage->refreshSummary();      // 回到主页时刷新三个卡片的数量
+    showPage(m_homePage, "工作台", false);
 }
 
 void MainWindow::showDepartmentPage()
@@ -201,8 +267,9 @@ void MainWindow::onLogoutClicked()
     DBHelper::getInstance()->logEvent("退出登录");
     DBHelper::getInstance()->setActiveUser(QString(), QString());
 
-    m_lblUser->setText("当前用户：未登录");
-    m_btnLogout->setText("退出");
+    m_lblUser->setText("未登录");
+    m_userChip->setVisible(false);
+    m_lblFooterUser->setText("当前用户：未登录");
     m_loginPage->resetInput();
     showPage(m_loginPage, "登录", false);
 }

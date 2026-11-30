@@ -1,11 +1,15 @@
 #include "registerdialog.h"
+#include "appicons.h"
 #include "dbhelper.h"
 
+#include <QFont>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QSize>
 #include <QVBoxLayout>
 
 RegisterDialog::RegisterDialog(QWidget *parent)
@@ -18,12 +22,25 @@ RegisterDialog::RegisterDialog(QWidget *parent)
     layout->setContentsMargins(24, 20, 24, 20);
     layout->setSpacing(12);
 
+    // 标题行：圆形图标 + 标题
+    QHBoxLayout *headRow = new QHBoxLayout();
+    headRow->setSpacing(10);
+
+    QLabel *headIcon = new QLabel(this);
+    headIcon->setPixmap(AppIcons::badge(AppIcons::User, 32, QColor("#2563EB")));
+    headIcon->setFixedSize(32, 32);
+
     QLabel *title = new QLabel("新建登录账号", this);
     QFont f = title->font();
-    f.setPointSize(13);
+    f.setPointSize(15);
     f.setBold(true);
     title->setFont(f);
-    layout->addWidget(title);
+    title->setStyleSheet("color:#0F172A;");
+
+    headRow->addWidget(headIcon);
+    headRow->addWidget(title);
+    headRow->addStretch(1);
+    layout->addLayout(headRow);
 
     QFormLayout *form = new QFormLayout();
     form->setSpacing(10);
@@ -56,6 +73,10 @@ RegisterDialog::RegisterDialog(QWidget *parent)
     QPushButton *btnCancel = new QPushButton("取消", this);
     QPushButton *btnSave = new QPushButton("注册", this);
     btnSave->setObjectName("PrimaryButton");
+    btnCancel->setIcon(QIcon(AppIcons::pixmap(AppIcons::Close, 14, QColor("#64748B"))));
+    btnSave->setIcon(QIcon(AppIcons::pixmap(AppIcons::Save, 14, Qt::white)));
+    btnCancel->setIconSize(QSize(14, 14));
+    btnSave->setIconSize(QSize(14, 14));
     btnCancel->setFixedSize(100, 34);
     btnSave->setFixedSize(100, 34);
     btnRow->addWidget(btnCancel);

@@ -30,6 +30,10 @@ private slots:
     void onLoginClicked();
     void onRegisterClicked();
 
+protected:
+    // 背景上画两个淡色圆斑，让登录页不至于太空
+    void paintEvent(QPaintEvent *event) override;
+
 private:
     void showError(const QString& text);
 

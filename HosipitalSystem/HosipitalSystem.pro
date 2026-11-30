@@ -22,6 +22,7 @@ SOURCES += \
     registerdialog.cpp
 
 HEADERS += \
+    appicons.h \
     appstyle.h \
     dbhelper.h \
     deptmanagewidget.h \
@@ -34,7 +35,8 @@ HEADERS += \
     patientdelegate.h \
     patientmanagewidget.h \
     patienttablemodel.h \
-    registerdialog.h
+    registerdialog.h \
+    statchip.h
 
 # Default rules for deployment.
 qnx: target.path = /tmp/$${TARGET}/bin
