@@ -1,0 +1,4 @@
+#include <windows.h>
+
+// 程序清单：声明 DPI 感知与 Windows 兼容性，避免高 DPI 屏幕下界面被裁切
+1 24 "../common/app.manifest"

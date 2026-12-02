@@ -1,0 +1,85 @@
+#ifndef CLIENTWINDOW_H
+#define CLIENTWINDOW_H
+
+#include <QStringList>
+#include <QWidget>
+
+class ChatClient;
+class QLabel;
+class QLineEdit;
+class QListWidget;
+class QListWidgetItem;
+class QPushButton;
+class QSpinBox;
+class QStackedWidget;
+class QTextEdit;
+
+/**
+ * @brief 客户端主界面：登录页 + 聊天页（用 QStackedWidget 切换）
+ */
+class ClientWindow : public QWidget
+{
+    Q_OBJECT
+
+public:
+    /// 三个参数都非空时，窗口创建后自动登录（录制演示视频 / 批量测试用）
+    explicit ClientWindow(const QString &autoHost = QString(), quint16 autoPort = 0,
+                          const QString &autoNick = QString(), QWidget *parent = nullptr);
+    ~ClientWindow() override;
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
+private slots:
+    void doLogin();
+    void onConnected();
+    void onConnectFailed(const QString &reason);
+    void onLoginAccepted(const QString &userName, const QString &notice);
+    void onDisconnected(const QString &reason);
+    void onUserList(const QStringList &users);
+    void onMessage(const QString &sender, const QString &text);
+    void onPrivateMessage(const QString &sender, const QString &text, bool fromSelf);
+    void onSystemNotice(const QString &text);
+    void sendCurrent();
+    void leaveChat();
+    void onUserDoubleClicked(QListWidgetItem *item);
+    void clearPrivateTarget();
+
+private:
+    void buildLoginPage();
+    void buildChatPage();
+    void enterChatPage(const QString &userName);
+    void backToLogin(const QString &hint, bool isError);
+    void appendChat(const QString &sender, const QString &text);
+    void appendPrivate(const QString &sender, const QString &text, bool fromSelf);
+    void appendNotice(const QString &text);
+    void scrollToBottom();
+
+    ChatClient *m_client;
+
+    QStackedWidget *m_stack;
+
+    // 登录页
+    QWidget *m_loginPage;
+    QLineEdit *m_hostEdit;
+    QSpinBox *m_portBox;
+    QLineEdit *m_nickEdit;
+    QPushButton *m_loginButton;
+    QLabel *m_loginHint;
+
+    // 聊天页
+    QWidget *m_chatPage;
+    QLabel *m_userLabel;
+    QTextEdit *m_chatView;
+    QListWidget *m_userList;
+    QLabel *m_onlineLabel;
+    QLineEdit *m_input;
+    QPushButton *m_sendButton;
+    QPushButton *m_quitButton;
+    QWidget *m_privateBar;
+    QLabel *m_privateLabel;
+
+    QString m_privateTarget;
+};
+
+#endif // CLIENTWINDOW_H
