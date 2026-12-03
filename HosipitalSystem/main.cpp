@@ -13,8 +13,11 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QLineEdit>
+#include <QList>
 #include <QMessageBox>
 #include <QPixmap>
+#include <QPushButton>
 #include <QTextStream>
 
 // 临时：把各页面渲染成 PNG，用于核对界面效果（HosipitalSystem.exe --shots）
@@ -43,6 +46,34 @@ static int runShots()
 
     LoginWidget login;
     shoot(&login, "01_登录页");
+
+    // 登录失败：填一个不存在的密码，点登录后停留在登录页，下方出现红色提示
+    {
+        LoginWidget loginFail;
+        loginFail.resize(1100, 720);
+        loginFail.show();
+        for (int i = 0; i < 6; ++i)
+            QApplication::processEvents();
+        QList<QLineEdit *> edits = loginFail.findChildren<QLineEdit *>();
+        if (edits.size() >= 2)
+        {
+            edits[0]->setText("admin");
+            edits[1]->setText("000000");
+        }
+        QList<QPushButton *> btns = loginFail.findChildren<QPushButton *>();
+        for (QPushButton *b : btns)
+        {
+            if (b->text().contains("登"))
+            {
+                b->click();
+                break;
+            }
+        }
+        for (int i = 0; i < 6; ++i)
+            QApplication::processEvents();
+        loginFail.grab().save(dir + "/08_登录失败.png");
+        loginFail.hide();
+    }
 
     // 整个主窗口（含顶栏、状态栏），模拟登录后停在“工作台”的效果
     {

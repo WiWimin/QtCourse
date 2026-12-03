@@ -146,7 +146,7 @@ HomeWidget::HomeWidget(QWidget *parent)
 
     outer->addSpacing(26);
 
-    // ---- 三个模块卡片（与上面的问候语左对齐） ----
+    // ---- 三个模块卡片（整体居中显示） ----
     QHBoxLayout *cards = new QHBoxLayout();
     cards->setSpacing(20);
 
@@ -157,12 +157,15 @@ HomeWidget::HomeWidget(QWidget *parent)
     m_cardPatient = new HomeCard("患者管理", "位患者",
                                  AppIcons::Patient, QColor("#2563EB"), this);
 
+    // 左右各留一个弹簧，让三张卡片整体居中；上下弹簧让卡片行居中于内容区
+    cards->addStretch(1);
     cards->addWidget(m_cardDept);
     cards->addWidget(m_cardDoctor);
     cards->addWidget(m_cardPatient);
     cards->addStretch(1);
-    outer->addLayout(cards);
 
+    outer->addStretch(1);
+    outer->addLayout(cards);
     outer->addStretch(1);
 
     // 卡片被点击 → 转发成模块信号，由 MainWindow 决定跳转
