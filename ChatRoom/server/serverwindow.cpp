@@ -9,6 +9,8 @@
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QStyle>
+#include <QTextCharFormat>
+#include <QTextCursor>
 #include <QTextStream>
 #include <QVBoxLayout>
 
@@ -157,7 +159,27 @@ void ServerWindow::onClearLog()
 
 void ServerWindow::appendLog(const QString &text)
 {
-    m_logView->appendPlainText(text);
+    // 按日志类型着色：收到 JSON 蓝色、广播绿色、点对点发送灰色、断开橙色、报错红色，
+    // 一屏日志扫一眼就能分出“谁在发、发给了谁、连接有没有断”。
+    QColor color(QStringLiteral("#374151"));
+    if (text.contains(QStringLiteral("broadcast received")))
+        color = QColor(QStringLiteral("#15803D"));
+    else if (text.contains(QStringLiteral("Sending to")))
+        color = QColor(QStringLiteral("#6B7280"));
+    else if (text.contains(QStringLiteral("JSON received")))
+        color = QColor(QStringLiteral("#1D4ED8"));
+    else if (text.contains(QStringLiteral("断开")) || text.contains(QStringLiteral("离开")))
+        color = QColor(QStringLiteral("#B45309"));
+    else if (text.contains(QStringLiteral("失败")))
+        color = QColor(QStringLiteral("#DC2626"));
+
+    QTextCharFormat format;
+    format.setForeground(color);
+
+    QTextCursor cursor(m_logView->document());
+    cursor.movePosition(QTextCursor::End);
+    cursor.insertText(text, format);
+    cursor.insertBlock();
     m_logView->verticalScrollBar()->setValue(m_logView->verticalScrollBar()->maximum());
 
     // --log 参数指定了文件时，日志同时落盘，方便整理实验数据

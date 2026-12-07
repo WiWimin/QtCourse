@@ -1,6 +1,7 @@
 #ifndef CLIENTWINDOW_H
 #define CLIENTWINDOW_H
 
+#include <QDateTime>
 #include <QStringList>
 #include <QWidget>
 
@@ -55,6 +56,8 @@ private:
     void appendNotice(const QString &text);
     /// 把一条消息画成气泡：自己发的靠右，别人发的靠左，私聊用紫色区分
     void appendBubble(const QString &name, const QString &text, bool self, bool priv);
+    /// 日期/时间分隔条（同一分钟内的消息不再逐条显示时间）
+    void appendTimeDivider(const QString &text);
     void scrollToBottom();
 
     ChatClient *m_client;
@@ -82,6 +85,12 @@ private:
     QLabel *m_privateLabel;
 
     QString m_privateTarget;
+
+    // 消息分组用的状态：同一个人 60 秒内连续发的消息合成一组，只显示一次昵称与时间
+    QString m_lastGroupSender;
+    QDateTime m_lastGroupTime;
+    QDate m_lastGroupDate;
+    bool m_lastGroupPrivate = false;
 };
 
 #endif // CLIENTWINDOW_H

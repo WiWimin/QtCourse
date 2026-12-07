@@ -374,6 +374,16 @@ void ClientWindow::onUserList(const QStringList &users)
     }
     m_onlineLabel->setText(QStringLiteral("在线用户 %1").arg(users.size()));
 
+    // 私聊对象在列表里保持选中，一眼能看出当前在跟谁说话
+    if (!m_privateTarget.isEmpty()) {
+        for (int i = 0; i < m_userList->count(); ++i) {
+            if (m_userList->item(i)->data(Qt::UserRole).toString() == m_privateTarget) {
+                m_userList->setCurrentRow(i);
+                break;
+            }
+        }
+    }
+
     // 私聊对象已经离线 → 自动取消，避免消息发给不存在的用户
     if (!m_privateTarget.isEmpty() && !users.contains(m_privateTarget)) {
         appendNotice(QStringLiteral("私聊对象 %1 已离线，已退出私聊").arg(m_privateTarget));
@@ -438,6 +448,7 @@ void ClientWindow::onUserDoubleClicked(QListWidgetItem *item)
     m_privateTarget = name;
     m_privateLabel->setText(QStringLiteral("私聊对象：%1").arg(name));
     m_privateBar->setVisible(true);
+    m_userList->setCurrentItem(item);   // 选中那一行，和私聊状态对应起来
     m_input->setFocus();
 }
 
@@ -445,12 +456,17 @@ void ClientWindow::clearPrivateTarget()
 {
     m_privateTarget.clear();
     m_privateBar->setVisible(false);
+    m_userList->clearSelection();
+    m_userList->setCurrentRow(-1);
 }
 
 void ClientWindow::enterChatPage(const QString &userName)
 {
     m_userLabel->setText(QStringLiteral("当前用户：%1").arg(userName));
     m_chatView->clear();
+    m_lastGroupDate = QDate();          // 清空分组状态，新会话重新计算时间分隔
+    m_lastGroupSender.clear();
+    m_lastGroupPrivate = false;
     m_userList->clear();
     m_input->clear();
     m_input->setEnabled(true);
@@ -486,7 +502,24 @@ void ClientWindow::appendPrivate(const QString &sender, const QString &text, boo
  */
 void ClientWindow::appendBubble(const QString &name, const QString &text, bool self, bool priv)
 {
-    const QString stamp = QTime::currentTime().toString(QStringLiteral("hh:mm"));
+    const QDateTime now = QDateTime::currentDateTime();
+
+    // 同一个人 60 秒内连续发言视为一组：只打一次昵称和时间，气泡贴得更紧
+    const bool newDay = !m_lastGroupDate.isValid() || m_lastGroupDate != now.date();
+    const bool newGroup = newDay || name != m_lastGroupSender || priv != m_lastGroupPrivate
+                          || m_lastGroupTime.secsTo(now) > 60;
+
+    if (newDay) {
+        QString dayLabel;
+        if (now.date() == QDate::currentDate())
+            dayLabel = QStringLiteral("今天");
+        else if (now.date() == QDate::currentDate().addDays(-1))
+            dayLabel = QStringLiteral("昨天");
+        else
+            dayLabel = now.date().toString(QStringLiteral("M月d日"));
+        appendTimeDivider(dayLabel);
+    }
+
     const QString background = priv ? (self ? QStringLiteral("#7C3AED") : QStringLiteral("#F3EFFF"))
                                     : (self ? QStringLiteral("#2563EB") : QStringLiteral("#F3F4F6"));
     const QString foreground = self ? QStringLiteral("#FFFFFF") : QStringLiteral("#1F2933");
@@ -501,18 +534,32 @@ void ClientWindow::appendBubble(const QString &name, const QString &text, bool s
         caption = self ? QStringLiteral("我") : name;
     }
 
-    const QString html = QStringLiteral(
-                             "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin-top:10px;\">"
-                             "<tr><td align=\"%1\">"
-                             "<span style=\"color:%2;font-size:12px;\">%3&nbsp;&nbsp;%4</span>"
-                             "</td></tr>"
-                             "<tr><td align=\"%1\">"
-                             "<table cellspacing=\"0\" cellpadding=\"9\"><tr>"
-                             "<td bgcolor=\"%5\"><span style=\"color:%6;\">%7</span></td>"
-                             "</tr></table>"
-                             "</td></tr></table>")
-                             .arg(align, nameColor, caption.toHtmlEscaped(), stamp,
-                                  background, foreground, text.toHtmlEscaped());
+    // 组内续消息：不重复昵称行，气泡上方留 4px；新组留 12px
+    const QString margin = newGroup ? QStringLiteral("12") : QStringLiteral("4");
+    QString html;
+    if (newGroup) {
+        html = QStringLiteral(
+                   "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin-top:%1;\">"
+                   "<tr><td align=\"%2\">"
+                   "<span style=\"color:%3;font-size:12px;\">%4&nbsp;&nbsp;%5</span>"
+                   "</td></tr>"
+                   "<tr><td align=\"%2\">"
+                   "<table cellspacing=\"0\" cellpadding=\"9\"><tr>"
+                   "<td bgcolor=\"%6\"><span style=\"color:%7;\">%8</span></td>"
+                   "</tr></table>"
+                   "</td></tr></table>")
+                   .arg(margin, align, nameColor, caption.toHtmlEscaped(), now.time().toString(QStringLiteral("hh:mm")),
+                        background, foreground, text.toHtmlEscaped());
+    } else {
+        html = QStringLiteral(
+                   "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin-top:%1;\">"
+                   "<tr><td align=\"%2\">"
+                   "<table cellspacing=\"0\" cellpadding=\"9\"><tr>"
+                   "<td bgcolor=\"%3\"><span style=\"color:%4;\">%5</span></td>"
+                   "</tr></table>"
+                   "</td></tr></table>")
+                   .arg(margin, align, background, foreground, text.toHtmlEscaped());
+    }
 
     QTextCursor cursor(m_chatView->document());
     cursor.movePosition(QTextCursor::End);
@@ -523,7 +570,33 @@ void ClientWindow::appendBubble(const QString &name, const QString &text, bool s
     blockFormat.setBottomMargin(0);
     cursor.setBlockFormat(blockFormat);
     cursor.insertHtml(html);
+
+    m_lastGroupSender = name;
+    m_lastGroupTime = now;
+    m_lastGroupDate = now.date();
+    m_lastGroupPrivate = priv;
+
     scrollToBottom();
+}
+
+/// 日期分隔条：一条居中的浅灰小字，只在跨天时插入一次
+void ClientWindow::appendTimeDivider(const QString &text)
+{
+    QTextCursor cursor(m_chatView->document());
+    cursor.movePosition(QTextCursor::End);
+    if (!m_chatView->document()->isEmpty())
+        cursor.insertBlock();
+
+    QTextCharFormat charFormat;
+    charFormat.setForeground(QColor(QStringLiteral("#9CA3AF")));
+    charFormat.setFontPointSize(9.0);
+    cursor.insertText(text, charFormat);
+
+    QTextBlockFormat blockFormat = cursor.blockFormat();
+    blockFormat.setAlignment(Qt::AlignHCenter);
+    blockFormat.setTopMargin(14);
+    blockFormat.setBottomMargin(2);
+    cursor.setBlockFormat(blockFormat);
 }
 
 void ClientWindow::appendNotice(const QString &text)
