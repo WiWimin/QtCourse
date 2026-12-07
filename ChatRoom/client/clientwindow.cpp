@@ -1,18 +1,54 @@
 #include "clientwindow.h"
 
 #include <QCloseEvent>
+#include <QFont>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPainter>
+#include <QPixmap>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QStackedWidget>
+#include <QTextBlockFormat>
+#include <QTextCharFormat>
+#include <QTextCursor>
 #include <QTextEdit>
+#include <QTime>
 #include <QVBoxLayout>
 
 #include "chatclient.h"
+
+namespace {
+
+/// 用户列表里的小圆头像：取昵称首字，自己用实心蓝，别人用浅蓝底
+QPixmap avatarPixmap(const QString &name, bool self)
+{
+    const int size = 26;
+    QPixmap pixmap(size * 2, size * 2);          // 2 倍尺寸，高分屏下不糊
+    pixmap.setDevicePixelRatio(2.0);
+    pixmap.fill(Qt::transparent);
+
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(self ? QStringLiteral("#2563EB") : QStringLiteral("#E8EFFD")));
+    painter.drawEllipse(QRectF(0, 0, size, size));
+
+    QFont font = painter.font();
+    font.setPixelSize(12);
+    font.setBold(true);
+    painter.setFont(font);
+    painter.setPen(QColor(self ? QStringLiteral("#FFFFFF") : QStringLiteral("#2563EB")));
+    painter.drawText(QRectF(0, 0, size, size), Qt::AlignCenter,
+                     name.isEmpty() ? QStringLiteral("?") : name.left(1).toUpper());
+    return pixmap;
+}
+
+} // namespace
 
 ClientWindow::ClientWindow(const QString &autoHost, quint16 autoPort, const QString &autoNick,
                            QWidget *parent)
@@ -175,7 +211,7 @@ void ClientWindow::buildChatPage()
     title->setObjectName(QStringLiteral("banner"));
 
     m_userLabel = new QLabel(QStringLiteral("当前用户：-"), m_chatPage);
-    m_userLabel->setObjectName(QStringLiteral("hint"));
+    m_userLabel->setObjectName(QStringLiteral("pill"));   // 右上角胶囊标签
 
     headerLayout->addWidget(title);
     headerLayout->addStretch(1);
@@ -203,9 +239,12 @@ void ClientWindow::buildChatPage()
     userLayout->setContentsMargins(14, 12, 14, 12);
     userLayout->setSpacing(8);
 
-    m_onlineLabel = new QLabel(QStringLiteral("在线用户（0）"), userCard);
-    m_onlineLabel->setObjectName(QStringLiteral("hint"));
+    m_onlineLabel = new QLabel(QStringLiteral("在线用户 0"), userCard);
+    m_onlineLabel->setObjectName(QStringLiteral("pill"));
+    m_onlineLabel->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
     m_userList = new QListWidget(userCard);
+    m_userList->setIconSize(QSize(26, 26));
+    m_userList->setSpacing(2);
     m_userList->setSelectionMode(QAbstractItemView::SingleSelection);
     connect(m_userList, &QListWidget::itemDoubleClicked, this, &ClientWindow::onUserDoubleClicked);
 
@@ -234,31 +273,35 @@ void ClientWindow::buildChatPage()
     m_privateBar->setVisible(false);
     pageLayout->addWidget(m_privateBar);
 
-    // ---------- 输入区 ----------
-    QHBoxLayout *inputLayout = new QHBoxLayout;
+    // ---------- 输入区（白色卡片包成一条） ----------
+    QWidget *composer = new QWidget(m_chatPage);
+    composer->setObjectName(QStringLiteral("composer"));
+    QHBoxLayout *inputLayout = new QHBoxLayout(composer);
+    inputLayout->setContentsMargins(14, 8, 10, 8);
     inputLayout->setSpacing(10);
 
-    m_input = new QLineEdit(m_chatPage);
+    m_input = new QLineEdit(composer);
+    m_input->setObjectName(QStringLiteral("composerInput"));
     m_input->setPlaceholderText(QStringLiteral("输入消息"));
-    m_input->setMinimumHeight(38);
+    m_input->setMinimumHeight(30);
     connect(m_input, &QLineEdit::returnPressed, this, &ClientWindow::sendCurrent);
 
-    m_sendButton = new QPushButton(QStringLiteral("发送"), m_chatPage);
+    m_sendButton = new QPushButton(QStringLiteral("发送"), composer);
     m_sendButton->setObjectName(QStringLiteral("primary"));
-    m_sendButton->setMinimumSize(88, 38);
+    m_sendButton->setMinimumSize(84, 34);
     m_sendButton->setCursor(Qt::PointingHandCursor);
     connect(m_sendButton, &QPushButton::clicked, this, &ClientWindow::sendCurrent);
 
-    m_quitButton = new QPushButton(QStringLiteral("退出"), m_chatPage);
+    m_quitButton = new QPushButton(QStringLiteral("退出"), composer);
     m_quitButton->setObjectName(QStringLiteral("danger"));
-    m_quitButton->setMinimumSize(76, 38);
+    m_quitButton->setMinimumSize(72, 34);
     m_quitButton->setCursor(Qt::PointingHandCursor);
     connect(m_quitButton, &QPushButton::clicked, this, &ClientWindow::leaveChat);
 
     inputLayout->addWidget(m_input, 1);
     inputLayout->addWidget(m_sendButton);
     inputLayout->addWidget(m_quitButton);
-    pageLayout->addLayout(inputLayout);
+    pageLayout->addWidget(composer);
 
     m_stack->addWidget(m_chatPage);
 }
@@ -323,11 +366,13 @@ void ClientWindow::onUserList(const QStringList &users)
     m_userList->clear();
     const QString self = m_client->userName();
     for (const QString &name : users) {
+        const bool isSelf = (name == self);
         QListWidgetItem *item = new QListWidgetItem(
-            name == self ? QStringLiteral("%1（我）").arg(name) : name, m_userList);
+            isSelf ? QStringLiteral("%1（我）").arg(name) : name, m_userList);
         item->setData(Qt::UserRole, name);
+        item->setIcon(QIcon(avatarPixmap(name, isSelf)));   // 首字圆形头像，和顶部胶囊呼应
     }
-    m_onlineLabel->setText(QStringLiteral("在线用户（%1）").arg(users.size()));
+    m_onlineLabel->setText(QStringLiteral("在线用户 %1").arg(users.size()));
 
     // 私聊对象已经离线 → 自动取消，避免消息发给不存在的用户
     if (!m_privateTarget.isEmpty() && !users.contains(m_privateTarget)) {
@@ -427,36 +472,79 @@ void ClientWindow::backToLogin(const QString &hint, bool isError)
 
 void ClientWindow::appendChat(const QString &sender, const QString &text)
 {
-    const QString html = QStringLiteral(
-                             "<p style=\"margin:7px 0;\">"
-                             "<span style=\"color:#2563EB;font-weight:600;\">%1</span>"
-                             "<span style=\"color:#9CA3AF;\">&nbsp;:&nbsp;</span>"
-                             "<span style=\"color:#1F2933;\">%2</span></p>")
-                             .arg(sender.toHtmlEscaped(), text.toHtmlEscaped());
-    m_chatView->append(html);
-    scrollToBottom();
+    appendBubble(sender, text, sender == m_client->userName(), false);
 }
 
 void ClientWindow::appendPrivate(const QString &sender, const QString &text, bool fromSelf)
 {
-    const QString prefix = fromSelf ? QStringLiteral("[私聊] 我 → %1").arg(m_privateTarget.isEmpty() ? QString() : m_privateTarget)
-                                    : QStringLiteral("[私聊] %1").arg(sender);
+    appendBubble(sender, text, fromSelf, true);
+}
+
+/**
+ * 消息气泡：自己发的靠右、蓝底白字，别人发的靠左、浅灰底，私聊统一换成紫色。
+ * 气泡用单行表格实现（QTextDocument 不支持 CSS 圆角，用表格单元格的 cellpadding 撑出内边距）。
+ */
+void ClientWindow::appendBubble(const QString &name, const QString &text, bool self, bool priv)
+{
+    const QString stamp = QTime::currentTime().toString(QStringLiteral("hh:mm"));
+    const QString background = priv ? (self ? QStringLiteral("#7C3AED") : QStringLiteral("#F3EFFF"))
+                                    : (self ? QStringLiteral("#2563EB") : QStringLiteral("#F3F4F6"));
+    const QString foreground = self ? QStringLiteral("#FFFFFF") : QStringLiteral("#1F2933");
+    const QString nameColor = priv ? QStringLiteral("#7C3AED") : QStringLiteral("#6B7280");
+    const QString align = self ? QStringLiteral("right") : QStringLiteral("left");
+
+    QString caption;
+    if (priv) {
+        const QString target = m_privateTarget.isEmpty() ? name : m_privateTarget;
+        caption = self ? QStringLiteral("我 → %1").arg(target) : QStringLiteral("私聊 · %1").arg(name);
+    } else {
+        caption = self ? QStringLiteral("我") : name;
+    }
+
     const QString html = QStringLiteral(
-                             "<p style=\"margin:7px 0;\">"
-                             "<span style=\"color:#7C3AED;font-weight:600;\">%1</span>"
-                             "<span style=\"color:#9CA3AF;\">&nbsp;:&nbsp;</span>"
-                             "<span style=\"color:#1F2933;\">%2</span></p>")
-                             .arg(prefix.toHtmlEscaped(), text.toHtmlEscaped());
-    m_chatView->append(html);
+                             "<table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin-top:10px;\">"
+                             "<tr><td align=\"%1\">"
+                             "<span style=\"color:%2;font-size:12px;\">%3&nbsp;&nbsp;%4</span>"
+                             "</td></tr>"
+                             "<tr><td align=\"%1\">"
+                             "<table cellspacing=\"0\" cellpadding=\"9\"><tr>"
+                             "<td bgcolor=\"%5\"><span style=\"color:%6;\">%7</span></td>"
+                             "</tr></table>"
+                             "</td></tr></table>")
+                             .arg(align, nameColor, caption.toHtmlEscaped(), stamp,
+                                  background, foreground, text.toHtmlEscaped());
+
+    QTextCursor cursor(m_chatView->document());
+    cursor.movePosition(QTextCursor::End);
+    if (!m_chatView->document()->isEmpty())
+        cursor.insertBlock();          // 每条消息单独成块，避免连续 insertHtml 粘成一行
+    QTextBlockFormat blockFormat;      // 气泡块对齐方向跟随发送方
+    blockFormat.setAlignment(self ? Qt::AlignRight : Qt::AlignLeft);
+    blockFormat.setBottomMargin(0);
+    cursor.setBlockFormat(blockFormat);
+    cursor.insertHtml(html);
     scrollToBottom();
 }
 
 void ClientWindow::appendNotice(const QString &text)
 {
-    const QString html = QStringLiteral(
-                             "<p style=\"margin:5px 0;color:#9CA3AF;font-size:12px;\">— %1 —</p>")
-                             .arg(text.toHtmlEscaped());
-    m_chatView->append(html);
+    // 系统提示用纯文本块 + 块对齐，居中比 HTML 的 p/table 对齐更稳
+    QTextCursor cursor(m_chatView->document());
+    cursor.movePosition(QTextCursor::End);
+    if (!m_chatView->document()->isEmpty())
+        cursor.insertBlock();
+
+    QTextCharFormat charFormat;
+    charFormat.setForeground(QColor(QStringLiteral("#9CA3AF")));
+    charFormat.setFontPointSize(9.0);
+    cursor.insertText(text, charFormat);
+
+    QTextBlockFormat blockFormat = cursor.blockFormat();   // 在文字块上设对齐才生效
+    blockFormat.setAlignment(Qt::AlignHCenter);
+    blockFormat.setTopMargin(9);
+    blockFormat.setBottomMargin(9);
+    cursor.setBlockFormat(blockFormat);
+
     scrollToBottom();
 }
 

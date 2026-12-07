@@ -71,7 +71,7 @@ void ServerWindow::buildUi()
     title->setObjectName(QStringLiteral("pageTitle"));
 
     m_statusLabel = new QLabel(this);
-    m_statusLabel->setObjectName(QStringLiteral("statusIdle"));
+    m_statusLabel->setObjectName(QStringLiteral("pillOff"));
 
     titleLayout->addWidget(title);
     titleLayout->addStretch(1);
@@ -100,8 +100,8 @@ void ServerWindow::buildUi()
     m_toggleButton->setCursor(Qt::PointingHandCursor);
     connect(m_toggleButton, &QPushButton::clicked, this, &ServerWindow::onToggleServer);
 
-    m_onlineLabel = new QLabel(QStringLiteral("在线用户：0"), toolCard);
-    m_onlineLabel->setObjectName(QStringLiteral("onlineHint"));
+    m_onlineLabel = new QLabel(QStringLiteral("在线用户 0"), toolCard);
+    m_onlineLabel->setObjectName(QStringLiteral("pill"));
 
     m_clearButton = new QPushButton(QStringLiteral("清空日志"), toolCard);
     m_clearButton->setCursor(Qt::PointingHandCursor);
@@ -174,14 +174,14 @@ void ServerWindow::onListeningChanged(bool listening)
     if (listening) {
         m_toggleButton->setText(QStringLiteral("停止服务器"));
         m_toggleButton->setObjectName(QStringLiteral("danger"));
-        m_statusLabel->setText(QStringLiteral("● 正在监听"));
-        m_statusLabel->setObjectName(QStringLiteral("statusOn"));
+        m_statusLabel->setText(QStringLiteral("● 正在监听 %1").arg(m_portBox->value()));
+        m_statusLabel->setObjectName(QStringLiteral("pillOn"));
         m_portBox->setEnabled(false);
     } else {
         m_toggleButton->setText(QStringLiteral("启动服务器"));
         m_toggleButton->setObjectName(QStringLiteral("primary"));
         m_statusLabel->setText(QStringLiteral("● 未启动"));
-        m_statusLabel->setObjectName(QStringLiteral("statusIdle"));
+        m_statusLabel->setObjectName(QStringLiteral("pillOff"));
         m_portBox->setEnabled(true);
     }
     // 动态换 objectName 之后必须重新 polish，样式表才会生效

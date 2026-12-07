@@ -53,6 +53,8 @@ private:
     void appendChat(const QString &sender, const QString &text);
     void appendPrivate(const QString &sender, const QString &text, bool fromSelf);
     void appendNotice(const QString &text);
+    /// 把一条消息画成气泡：自己发的靠右，别人发的靠左，私聊用紫色区分
+    void appendBubble(const QString &name, const QString &text, bool self, bool priv);
     void scrollToBottom();
 
     ChatClient *m_client;

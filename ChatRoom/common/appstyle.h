@@ -34,6 +34,33 @@ QLabel#onlineHint   { font-size: 12px; color: #2563EB; }
 QLabel#statusIdle   { font-size: 13px; color: #6B7280; }
 QLabel#statusOn     { font-size: 13px; color: #15803D; font-weight: 600; }
 
+/* 胶囊标签：当前用户、在线人数、监听状态 */
+QLabel#pill {
+    background: #EFF4FF;
+    border: 1px solid #DBE7FE;
+    border-radius: 12px;
+    padding: 4px 12px;
+    color: #2563EB;
+    font-size: 12px;
+}
+QLabel#pillOn {
+    background: #ECFDF3;
+    border: 1px solid #C7EBD5;
+    border-radius: 12px;
+    padding: 5px 14px;
+    color: #15803D;
+    font-size: 13px;
+    font-weight: 600;
+}
+QLabel#pillOff {
+    background: #F3F4F6;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    padding: 5px 14px;
+    color: #6B7280;
+    font-size: 13px;
+}
+
 QLineEdit, QSpinBox, QComboBox {
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
@@ -102,6 +129,16 @@ QListWidget {
 QListWidget::item          { padding: 7px 8px; border-radius: 6px; color: #374151; }
 QListWidget::item:hover    { background: #F3F4F6; }
 QListWidget::item:selected { background: #DBEAFE; color: #1E3A8A; }
+
+/* 聊天页输入区：白色卡片把输入框和按钮包成一条，边界更清楚 */
+QWidget#composer { background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; }
+QLineEdit#composerInput {
+    background: transparent;
+    border: none;
+    padding: 0 4px;
+    min-height: 24px;
+}
+QLineEdit#composerInput:focus { border: none; }
 
 QScrollBar:vertical {
     background: transparent;
