@@ -5,6 +5,7 @@
 #include "data/devicetablemodel.h"
 #include "data/eventtablemodel.h"
 #include "data/messagetablemodel.h"
+#include "data/topictreemodel.h"
 #include "ui/messagefilterproxy.h"
 
 #include <QCheckBox>
@@ -27,6 +28,7 @@
 #include <QPushButton>
 #include <QSortFilterProxyModel>
 #include <QTableView>
+#include <QTreeView>
 #include <QVBoxLayout>
 
 // ---------------------------------------------------------------------------
@@ -465,6 +467,55 @@ MessagesPage::MessagesPage(QWidget *parent)
     outer->addWidget(filterCard);
     outer->addSpacing(12);
 
+    // 下方分左右两栏：左边 Topic 树（E2），右边消息流水 + 报文详情
+    QHBoxLayout *body = new QHBoxLayout;
+    body->setSpacing(12);
+    outer->addLayout(body, 1);
+
+    QVBoxLayout *treeLay = nullptr;
+    QFrame *treeCard = makeCard(this, &treeLay);
+    treeCard->setFixedWidth(340);
+    QHBoxLayout *treeHead = new QHBoxLayout;
+    treeHead->addWidget(makeCardTitle(QStringLiteral("Topic 树"), treeCard));
+    treeHead->addStretch();
+    QPushButton *clearTopicBtn = new QPushButton(QStringLiteral("全部"), treeCard);
+    clearTopicBtn->setFixedWidth(56);
+    treeHead->addWidget(clearTopicBtn);
+    treeLay->addLayout(treeHead);
+
+    m_topicModel = new TopicTreeModel(this);
+    m_topicTree = new QTreeView(treeCard);
+    m_topicTree->setModel(m_topicModel);
+    m_topicTree->setHeaderHidden(false);
+    m_topicTree->setRootIsDecorated(true);
+    m_topicTree->setUniformRowHeights(true);
+    m_topicTree->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_topicTree->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_topicTree->setIndentation(14);
+    m_topicTree->setColumnWidth(TopicTreeModel::ColDirection, 46);
+    m_topicTree->setColumnWidth(TopicTreeModel::ColCount, 54);
+    // 「最近上报」在窄栏里挤不下，收进名称列的悬浮提示
+    m_topicTree->setColumnHidden(TopicTreeModel::ColLastSeen, true);
+    // 名称列吃掉剩余宽度，避免 "telemetry" 被截成 "tele…"
+    m_topicTree->header()->setSectionResizeMode(TopicTreeModel::ColName, QHeaderView::Stretch);
+    m_topicTree->header()->setSectionResizeMode(TopicTreeModel::ColDirection, QHeaderView::Fixed);
+    m_topicTree->header()->setSectionResizeMode(TopicTreeModel::ColCount, QHeaderView::Fixed);
+    m_topicTree->setStyleSheet(QStringLiteral(
+        "QTreeView{background:#ffffff;border:none;outline:none;}"
+        "QTreeView::item{height:26px;}"
+        "QTreeView::item:selected{background:#eaf1fe;color:#1f2430;}"));
+    treeLay->addWidget(m_topicTree, 1);
+
+    m_topicTip = new QLabel(QStringLiteral("点选节点可只看该 Topic 分支"), treeCard);
+    m_topicTip->setObjectName("PageHint");
+    m_topicTip->setWordWrap(true);
+    treeLay->addWidget(m_topicTip);
+    body->addWidget(treeCard);
+
+    QVBoxLayout *rightLay = new QVBoxLayout;
+    rightLay->setSpacing(12);
+    body->addLayout(rightLay, 1);
+
     QVBoxLayout *tableLay = nullptr;
     QFrame *tableCard = makeCard(this, &tableLay);
     tableLay->addWidget(makeCardTitle(QStringLiteral("消息流水"), tableCard));
@@ -476,15 +527,14 @@ MessagesPage::MessagesPage(QWidget *parent)
     m_table = new QTableView(tableCard);
     m_table->setModel(m_proxy);
     styleTable(m_table);
-    m_table->setColumnWidth(MessageTableModel::ColTime, 104);
-    m_table->setColumnWidth(MessageTableModel::ColDevice, 142);
-    m_table->setColumnWidth(MessageTableModel::ColType, 92);
-    m_table->setColumnWidth(MessageTableModel::ColTopic, 208);
+    m_table->setColumnWidth(MessageTableModel::ColTime, 96);
+    m_table->setColumnWidth(MessageTableModel::ColDevice, 100);
+    m_table->setColumnWidth(MessageTableModel::ColType, 76);
+    m_table->setColumnWidth(MessageTableModel::ColTopic, 168);
     m_table->horizontalHeader()->setSectionResizeMode(MessageTableModel::ColSummary,
                                                       QHeaderView::Stretch);
     tableLay->addWidget(m_table, 1);
-    outer->addWidget(tableCard, 3);
-    outer->addSpacing(12);
+    rightLay->addWidget(tableCard, 3);
 
     QVBoxLayout *detailLay = nullptr;
     QFrame *detailCard = makeCard(this, &detailLay);
@@ -492,13 +542,16 @@ MessagesPage::MessagesPage(QWidget *parent)
 
     m_detail = new QPlainTextEdit(detailCard);
     m_detail->setReadOnly(true);
-    m_detail->setMinimumHeight(190);
+    m_detail->setMinimumHeight(150);
     m_detail->setStyleSheet(QStringLiteral(
         "QPlainTextEdit{background:#fbfcfd;border:1px solid #e6e8ec;border-radius:6px;"
         "color:#3a3f4b;padding:8px;}"));
     m_detail->setPlaceholderText(QStringLiteral("选中上方任一行，这里显示解析结果与原始 JSON"));
     detailLay->addWidget(m_detail, 1);
-    outer->addWidget(detailCard, 2);
+    rightLay->addWidget(detailCard, 2);
+
+    connect(clearTopicBtn, &QPushButton::clicked, this, &MessagesPage::onClearTopicFilter);
+    connect(m_topicTree, &QTreeView::clicked, this, &MessagesPage::onTopicClicked);
 
     connect(m_keyword, &QLineEdit::textChanged, this, &MessagesPage::onFilterChanged);
     connect(m_typeBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
@@ -547,6 +600,35 @@ void MessagesPage::appendLive(const ParsedMessage &msg)
     m_model->addMessage(msg);
 }
 
+void MessagesPage::seedTopics(const QStringList &deviceIds)
+{
+    for (const QString &id : deviceIds)
+        m_topicModel->seedDevice(id);
+    m_topicTree->expandToDepth(1);
+}
+
+void MessagesPage::trackTopic(const ParsedMessage &msg)
+{
+    m_topicModel->countMessage(msg.topic, msg.timestamp);
+}
+
+void MessagesPage::onTopicClicked(const QModelIndex &index)
+{
+    const QString topic = m_topicModel->topicOf(index);
+    m_proxy->setTopicPrefix(topic);
+    m_topicTip->setText(topic.isEmpty()
+                            ? QStringLiteral("点选节点可只看该 Topic 分支")
+                            : QStringLiteral("当前只看 %1 及其下级").arg(topic));
+}
+
+void MessagesPage::onClearTopicFilter()
+{
+    m_topicTree->clearSelection();
+    m_topicTree->setCurrentIndex(QModelIndex());
+    m_proxy->setTopicPrefix(QString());
+    m_topicTip->setText(QStringLiteral("点选节点可只看该 Topic 分支"));
+}
+
 void MessagesPage::loadHistory(const QVector<ParsedMessage> &messages)
 {
     // 先清选区再重选首行：否则行号不变时视图不会重新发 selectionChanged，
@@ -560,6 +642,37 @@ void MessagesPage::loadHistory(const QVector<ParsedMessage> &messages)
     } else {
         m_detail->clear();
     }
+}
+
+bool MessagesPage::selectTopic(const QString &topic)
+{
+    // 逐级下钻定位节点，命中后走一遍和鼠标点选完全相同的路径
+    QStandardItem *item = m_topicModel->findItems(topic.section(QLatin1Char('/'), 0, 0),
+                                                  Qt::MatchExactly, TopicTreeModel::ColName)
+                              .value(0);
+    if (!item)
+        return false;
+
+    const QStringList parts = topic.split(QLatin1Char('/'), QString::SkipEmptyParts);
+    for (int i = 1; i < parts.size() && item; ++i) {
+        QStandardItem *next = nullptr;
+        for (int r = 0; r < item->rowCount(); ++r) {
+            if (item->child(r, TopicTreeModel::ColName)->text() == parts.at(i)) {
+                next = item->child(r, TopicTreeModel::ColName);
+                break;
+            }
+        }
+        item = next;
+    }
+    if (!item)
+        return false;
+
+    const QModelIndex idx = m_topicModel->indexFromItem(item);
+    m_topicTree->expand(idx.parent());
+    m_topicTree->setCurrentIndex(idx);
+    m_topicTree->scrollTo(idx);
+    onTopicClicked(idx);
+    return true;
 }
 
 void MessagesPage::selectRange(int index)

@@ -16,6 +16,7 @@
 #include "data/databasemanager.h"
 #include "data/eventtablemodel.h"
 #include "data/messagetablemodel.h"
+#include "data/topictreemodel.h"
 #include "ui/messagefilterproxy.h"
 
 #include <QCoreApplication>
@@ -249,6 +250,87 @@ int main(int argc, char *argv[])
         check(errRows == 1, QStringLiteral("级别=error"), QStringLiteral("=%1").arg(errRows));
         check(pendRows == 1, QStringLiteral("状态=pending"), QStringLiteral("=%1").arg(pendRows));
         check(closedRows == 1, QStringLiteral("状态=closed"), QStringLiteral("=%1").arg(closedRows));
+    }
+
+    // ---------------- 5. Topic 树（E2） ----------------
+    out(QStringLiteral("\n[5] Topic 树与节点筛选"));
+    {
+        TopicTreeModel tree;
+        tree.seedDevice(QStringLiteral("sensor-01"));
+
+        // 结构：iot > sensor-01 > {telemetry, heartbeat, event, cmd > ack}
+        QStandardItem *iot = tree.item(0, TopicTreeModel::ColName);
+        check(iot && iot->text() == QStringLiteral("iot"), QStringLiteral("根节点 iot"));
+        const int devCount = iot ? iot->rowCount() : 0;
+        check(devCount == 1, QStringLiteral("设备层节点"), QStringLiteral("=%1").arg(devCount));
+
+        QStandardItem *dev = iot ? iot->child(0, TopicTreeModel::ColName) : nullptr;
+        check(dev && dev->rowCount() == 4, QStringLiteral("设备下 4 个类型节点"),
+              dev ? QStringLiteral("=%1").arg(dev->rowCount()) : QString());
+        // cmd 下面还有 ack 子节点
+        QStandardItem *cmd = nullptr;
+        for (int i = 0; dev && i < dev->rowCount(); ++i) {
+            if (dev->child(i, 0)->text() == QStringLiteral("cmd"))
+                cmd = dev->child(i, 0);
+        }
+        check(cmd && cmd->rowCount() == 1, QStringLiteral("cmd 下挂 ack 应答节点"),
+              cmd ? QStringLiteral("=%1").arg(cmd->rowCount()) : QString());
+
+        // 计数：本级 + 所有祖先累加
+        for (int i = 0; i < 3; ++i)
+            tree.countMessage(QStringLiteral("iot/sensor-01/telemetry"), now - i * 100);
+        tree.countMessage(QStringLiteral("iot/sensor-01/heartbeat"), now);
+        tree.countMessage(QStringLiteral("iot/sensor-01/cmd/ack"), now);
+
+        int telemetryCount = -1, devCount2 = -1, rootCount = -1;
+        for (int i = 0; dev && i < dev->rowCount(); ++i) {
+            if (dev->child(i, 0)->text() == QStringLiteral("telemetry"))
+                telemetryCount = dev->child(i, TopicTreeModel::ColCount)->text().toInt();
+        }
+        if (iot) devCount2 = iot->child(0, TopicTreeModel::ColCount)->text().toInt();
+        if (iot) rootCount = iot->child(0, TopicTreeModel::ColCount)->text().toInt();
+
+        check(telemetryCount == 3, QStringLiteral("叶子节点计数"), QStringLiteral("=%1").arg(telemetryCount));
+        check(devCount2 == 5, QStringLiteral("设备层累计 5 条"), QStringLiteral("=%1").arg(devCount2));
+        check(rootCount == 5, QStringLiteral("iot 根累计 5 条"), QStringLiteral("=%1").arg(rootCount));
+
+        // 非规范层级也能自动长出来（模拟非法/扩展 Topic）
+        tree.countMessage(QStringLiteral("iot/sensor-01/telemetry/raw"), now);
+        int telemetryCount2 = -1;
+        for (int i = 0; dev && i < dev->rowCount(); ++i) {
+            if (dev->child(i, 0)->text() == QStringLiteral("telemetry"))
+                telemetryCount2 = dev->child(i, TopicTreeModel::ColCount)->text().toInt();
+        }
+        check(telemetryCount2 == 4, QStringLiteral("子级报文计入上级"),
+              QStringLiteral("=%1").arg(telemetryCount2));
+
+        // topicOf：点选任意列都能拿到完整路径
+        const QModelIndex leafIdx = tree.indexFromItem(dev->child(0, TopicTreeModel::ColCount));
+        check(tree.topicOf(leafIdx) == QStringLiteral("iot/sensor-01/telemetry"),
+              QStringLiteral("topicOf 取完整路径"), tree.topicOf(leafIdx));
+
+        // 代理按节点前缀过滤：命中自身与下级，不命中兄弟分支
+        MessageTableModel mm;
+        QVector<ParsedMessage> list;
+        list << makeMsg(QStringLiteral("sensor-01"), QStringLiteral("telemetry"), now, 1)
+             << makeMsg(QStringLiteral("sensor-01"), QStringLiteral("heartbeat"), now, 2)
+             << makeMsg(QStringLiteral("sensor-01"), QStringLiteral("event"), now, 3);
+        mm.setMessages(list);
+
+        MessageFilterProxy mproxy;
+        mproxy.setSourceModel(&mm);
+        const int all = mproxy.rowCount();
+        mproxy.setTopicPrefix(QStringLiteral("iot/sensor-01/telemetry"));
+        const int onlyTel = mproxy.rowCount();
+        mproxy.setTopicPrefix(QStringLiteral("iot/sensor-01"));
+        const int wholeDev = mproxy.rowCount();
+        mproxy.setTopicPrefix(QString());
+        const int cleared = mproxy.rowCount();
+
+        check(all == 3, QStringLiteral("未筛选取全部"), QStringLiteral("=%1").arg(all));
+        check(onlyTel == 1, QStringLiteral("选 telemetry 只剩 1 条"), QStringLiteral("=%1").arg(onlyTel));
+        check(wholeDev == 3, QStringLiteral("选设备层取全部 3 条"), QStringLiteral("=%1").arg(wholeDev));
+        check(cleared == 3, QStringLiteral("清除筛选恢复全部"), QStringLiteral("=%1").arg(cleared));
     }
 
     // ---------------- 收尾 ----------------

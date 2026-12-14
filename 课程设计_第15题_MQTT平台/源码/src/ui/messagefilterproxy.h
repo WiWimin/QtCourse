@@ -15,6 +15,8 @@ public:
 
     void setKeyword(const QString &keyword);
     void setTypeFilter(const QString &type);      // 传"全部"表示不过滤
+    // Topic 树点选：只留该节点及其下级 Topic；传空串表示不过滤
+    void setTopicPrefix(const QString &prefix);
 
 protected:
     bool filterAcceptsRow(int sourceRow, const QModelIndex &parent) const override;
@@ -22,6 +24,7 @@ protected:
 private:
     QString m_keyword;
     QString m_type;
+    QString m_topicPrefix;
 };
 
 // ---------------------------------------------------------------------------

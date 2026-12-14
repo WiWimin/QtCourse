@@ -16,6 +16,7 @@ HEADERS += \
     $$SRC/data/messagetablemodel.h \
     $$SRC/data/devicetablemodel.h \
     $$SRC/data/eventtablemodel.h \
+    $$SRC/data/topictreemodel.h \
     $$SRC/ui/messagefilterproxy.h
 
 SOURCES += main.cpp \
@@ -24,4 +25,5 @@ SOURCES += main.cpp \
     $$SRC/data/messagetablemodel.cpp \
     $$SRC/data/devicetablemodel.cpp \
     $$SRC/data/eventtablemodel.cpp \
+    $$SRC/data/topictreemodel.cpp \
     $$SRC/ui/messagefilterproxy.cpp

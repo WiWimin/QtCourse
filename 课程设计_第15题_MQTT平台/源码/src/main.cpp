@@ -35,6 +35,12 @@ int main(int argc, char *argv[])
     if (hidx >= 0 && hidx + 1 < args.size())
         QTimer::singleShot(1200, &w, [&w, hidx, args]() { w.showHistoryRange(args.at(hidx + 1).toInt()); });
 
+    // 可选启动参数：--topic iot/esp32-01/telemetry 启动即在 Topic 树上选中该分支并筛选
+    const int tidx = args.indexOf(QStringLiteral("--topic"));
+    if (tidx >= 0 && tidx + 1 < args.size()) {
+        QTimer::singleShot(2500, &w, [&w, tidx, args]() { w.showTopicFilter(args.at(tidx + 1)); });
+    }
+
     // 演示 / 自动化测试：等连接建立后按固定脚本下发命令
     if (args.contains(QStringLiteral("--demo-cmd"))) {
         QTimer::singleShot(2000, &w, [&w]() { w.demoSendCommands(); });

@@ -87,6 +87,6 @@ function ShotRetry([string[]]$extra, [string]$out, [int]$waitSec) {
 
 ShotRetry @("--page","0") "$outDir\P3_总览看板.png" 10
 ShotRetry @("--page","1") "$outDir\P3_设备管理.png" 8
-ShotRetry @("--page","2","--history","2") "$outDir\P3_消息监控.png" 8
+ShotRetry @("--page","2","--topic","iot/esp32-01/telemetry") "$outDir\P3_消息监控.png" 14
 ShotRetry @("--page","3","--demo-cmd","--demo-broadcast") "$outDir\P3_命令与应答.png" 14
 ShotRetry @("--page","4","--demo-events") "$outDir\P3_事件与告警.png" 8

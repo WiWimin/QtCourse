@@ -33,6 +33,8 @@ public:
     void setStartPage(int index);
     // 启动即回放指定时间窗口的历史消息，用于演示与截图
     void showHistoryRange(int rangeIndex);
+    // 启动即选中 Topic 树上的某个分支并筛选消息，用于演示 E2
+    void showTopicFilter(const QString &topic);
 
     // 演示 / 自动化测试入口：与界面「下发」按钮走完全相同的命令链路
     void demoSendCommands();

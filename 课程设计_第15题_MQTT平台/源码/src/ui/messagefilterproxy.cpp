@@ -20,6 +20,12 @@ void MessageFilterProxy::setTypeFilter(const QString &type)
     invalidateFilter();
 }
 
+void MessageFilterProxy::setTopicPrefix(const QString &prefix)
+{
+    m_topicPrefix = prefix.trimmed();
+    invalidateFilter();
+}
+
 bool MessageFilterProxy::filterAcceptsRow(int sourceRow, const QModelIndex &parent) const
 {
     Q_UNUSED(parent)
@@ -30,6 +36,11 @@ bool MessageFilterProxy::filterAcceptsRow(int sourceRow, const QModelIndex &pare
     const ParsedMessage &m = model->messageAt(sourceRow);
 
     if (!m_type.isEmpty() && m.msgType != m_type)
+        return false;
+    // Topic 树选中的节点：本身要命中，命中它的下级也算
+    if (!m_topicPrefix.isEmpty()
+        && m.topic != m_topicPrefix
+        && !m.topic.startsWith(m_topicPrefix + QLatin1Char('/')))
         return false;
     if (m_keyword.isEmpty())
         return true;

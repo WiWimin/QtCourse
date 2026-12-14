@@ -25,7 +25,8 @@ SOURCES += \
     src/data/messagetablemodel.cpp \
     src/data/devicetablemodel.cpp \
     src/data/eventtablemodel.cpp \
-    src/data/commandtablemodel.cpp
+    src/data/commandtablemodel.cpp \
+    src/data/topictreemodel.cpp
 
 HEADERS += \
     src/ui/theme.h \
@@ -40,4 +41,5 @@ HEADERS += \
     src/data/messagetablemodel.h \
     src/data/devicetablemodel.h \
     src/data/eventtablemodel.h \
-    src/data/commandtablemodel.h
+    src/data/commandtablemodel.h \
+    src/data/topictreemodel.h

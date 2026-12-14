@@ -119,6 +119,15 @@ void MainWindow::showHistoryRange(int rangeIndex)
     m_messagesPage->selectRange(rangeIndex);
 }
 
+void MainWindow::showTopicFilter(const QString &topic)
+{
+    if (!m_messagesPage)
+        return;
+    m_nav->setCurrentRow(2);
+    if (!m_messagesPage->selectTopic(topic))
+        statusBar()->showMessage(QStringLiteral("Topic 树里没有节点 %1").arg(topic), 4000);
+}
+
 void MainWindow::demoSendCommands()
 {
     // 三条命令覆盖三种结果：成功应答、成功应答、目标不存在（触发 5 秒超时）
@@ -306,8 +315,10 @@ void MainWindow::onParsedMessage(const ParsedMessage &msg)
         m_db->upsertDevice(msg);
 
     // 3) 上屏（含非法报文，红色标记，便于异常演示）；查历史时不再插入实时流
-    if (m_messagesPage)
+    if (m_messagesPage) {
         m_messagesPage->appendLive(msg);
+        m_messagesPage->trackTopic(msg);      // Topic 树计数与实时/历史档无关，逐条累计
+    }
 
     // 4) 命令应答 → 交给命令管理器按 seq 匹配
     if (msg.valid && msg.msgType == QStringLiteral("cmd_ack") && m_cmdMgr) {
@@ -425,6 +436,8 @@ void MainWindow::refreshStats()
         m_devicesPage->setDevices(devices);
     if (m_commandsPage)
         m_commandsPage->setDevices(ids);
+    if (m_messagesPage)
+        m_messagesPage->seedTopics(ids);
     if (m_eventsPage)
         m_eventsPage->setEvents(m_db->events());
 

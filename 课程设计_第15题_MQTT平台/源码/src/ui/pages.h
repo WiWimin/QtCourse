@@ -9,10 +9,12 @@
 class QLabel;
 class QListWidget;
 class QTableView;
+class QTreeView;
 class QPlainTextEdit;
 class QLineEdit;
 class QComboBox;
 class QPushButton;
+class QModelIndex;
 class MessageTableModel;
 class MessageFilterProxy;
 class DeviceTableModel;
@@ -21,6 +23,7 @@ class EventTableModel;
 class CommandTableModel;
 class CommandManager;
 class EventFilterProxy;
+class TopicTreeModel;
 
 // ---------------------------------------------------------------------------
 // 五个功能页面：P3 已全部接上真实数据
@@ -95,13 +98,20 @@ public slots:
     void loadHistory(const QVector<ParsedMessage> &messages);
     // 实时档才接收新报文；查历史时丢弃，避免两批数据混在一屏
     void appendLive(const ParsedMessage &msg);
+    // Topic 树：预先铺设备节点、累计报文数（不受"实时/历史"档影响）
+    void seedTopics(const QStringList &deviceIds);
+    void trackTopic(const ParsedMessage &msg);
     // 供启动参数使用：0 实时 / 1 最近 1 分钟 / 2 最近 10 分钟 / 3 今天
     void selectRange(int index);
+    // 选中 Topic 树上某条设备 Topic（如 iot/esp32-01/telemetry），用于演示该分支筛选
+    bool selectTopic(const QString &topic);
 
 private slots:
     void onFilterChanged();
     void onSelectionChanged();
     void onRangeChanged();
+    void onTopicClicked(const QModelIndex &index);
+    void onClearTopicFilter();
 
 private:
     MessageTableModel  *m_model = nullptr;
@@ -111,6 +121,9 @@ private:
     QComboBox          *m_typeBox = nullptr;
     QComboBox          *m_rangeBox = nullptr;
     MessageFilterProxy *m_proxy = nullptr;
+    QTreeView          *m_topicTree = nullptr;
+    TopicTreeModel     *m_topicModel = nullptr;
+    QLabel             *m_topicTip = nullptr;
 };
 
 class CommandsPage : public QWidget
