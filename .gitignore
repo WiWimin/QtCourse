@@ -20,3 +20,8 @@ ui_*.h
 qrc_*.cpp
 # Qt Creator 临时文件
 .autosave/
+
+# Office / 系统临时文件
+~$*
+Thumbs.db
+.DS_Store
