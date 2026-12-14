@@ -20,7 +20,7 @@ class DeviceFilterProxy;
 class EventTableModel;
 class CommandTableModel;
 class CommandManager;
-class QSortFilterProxyModel;
+class EventFilterProxy;
 
 // ---------------------------------------------------------------------------
 // 五个功能页面：P3 已全部接上真实数据
@@ -53,17 +53,30 @@ public:
     DeviceTableModel *model() const { return m_model; }
     void setDevices(const QVector<DeviceInfo> &devices);
 
+signals:
+    // 档案变更交给组装层落库，页面只负责交互
+    void deviceAdded(const QString &deviceId, const QString &name, const QString &group);
+    void deviceUpdated(const QString &deviceId, const QString &name, const QString &group);
+    void deviceDeleted(const QString &deviceId);
+
 private slots:
     void onFilterChanged();
     void onSelectionChanged();
+    void onAddClicked();
+    void onEditClicked();
+    void onDeleteClicked();
 
 private:
+    QString selectedDeviceId() const;
+
     DeviceTableModel  *m_model = nullptr;
     DeviceFilterProxy *m_proxy = nullptr;
     QTableView        *m_table = nullptr;
     QLineEdit         *m_keyword = nullptr;
     QComboBox         *m_statusBox = nullptr;
     QPlainTextEdit    *m_detail = nullptr;
+    QPushButton       *m_editBtn = nullptr;
+    QPushButton       *m_delBtn = nullptr;
 };
 
 class MessagesPage : public QWidget
@@ -74,9 +87,21 @@ public:
 
     MessageTableModel *model() const { return m_model; }
 
+signals:
+    // 历史查询请求，由组装层查库后回调 loadHistory
+    void historyRequested(qint64 sinceTs, int limit);
+
+public slots:
+    void loadHistory(const QVector<ParsedMessage> &messages);
+    // 实时档才接收新报文；查历史时丢弃，避免两批数据混在一屏
+    void appendLive(const ParsedMessage &msg);
+    // 供启动参数使用：0 实时 / 1 最近 1 分钟 / 2 最近 10 分钟 / 3 今天
+    void selectRange(int index);
+
 private slots:
     void onFilterChanged();
     void onSelectionChanged();
+    void onRangeChanged();
 
 private:
     MessageTableModel  *m_model = nullptr;
@@ -84,6 +109,7 @@ private:
     QPlainTextEdit     *m_detail = nullptr;
     QLineEdit          *m_keyword = nullptr;
     QComboBox          *m_typeBox = nullptr;
+    QComboBox          *m_rangeBox = nullptr;
     MessageFilterProxy *m_proxy = nullptr;
 };
 
@@ -99,6 +125,8 @@ public:
     // 与「下发」按钮完全同一条路径，供演示录制与自动化测试直接调用
     void sendCommand(const QString &deviceId, const QString &command,
                      const QString &paramsJson);
+    // 批量下发：给所有在线设备各发一条，每台一个独立 seq
+    void sendBroadcast(const QString &command, const QString &paramsJson);
 
 private slots:
     void onSendClicked();
@@ -112,6 +140,8 @@ private:
     QComboBox         *m_commandBox = nullptr;
     QLineEdit         *m_paramEdit = nullptr;
     QLabel            *m_tip = nullptr;
+    class QCheckBox   *m_broadcast = nullptr;
+    QStringList        m_onlineIds;
 };
 
 class EventsPage : public QWidget
@@ -124,17 +154,21 @@ public:
     EventTableModel *model() const { return m_model; }
 
 signals:
-    void ackRequested(qint64 eventId);
+    void ackRequested(qint64 eventId, const QString &note);
+    void closeRequested(qint64 eventId, const QString &note);
 
 private slots:
     void onAckClicked();
+    void onCloseClicked();
     void onFilterChanged();
 
 private:
     EventTableModel *m_model = nullptr;
     QTableView      *m_table = nullptr;
     QComboBox       *m_levelBox = nullptr;
-    QSortFilterProxyModel *m_proxy = nullptr;
+    QComboBox       *m_stateBox = nullptr;
+    QLineEdit       *m_noteEdit = nullptr;
+    EventFilterProxy *m_proxy = nullptr;
 };
 
 #endif // PAGES_H

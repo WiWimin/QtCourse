@@ -305,6 +305,93 @@ int DatabaseManager::ackEvent(qint64 eventId, const QString &note)
     return q.numRowsAffected();
 }
 
+int DatabaseManager::closeEvent(qint64 eventId, const QString &note)
+{
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral(
+        "UPDATE events SET ack_state='closed', note=? WHERE id=?"));
+    q.addBindValue(note);
+    q.addBindValue(eventId);
+    q.exec();
+    return q.numRowsAffected();
+}
+
+bool DatabaseManager::insertDevice(const QString &deviceId, const QString &name,
+                                   const QString &group, QString *errorText)
+{
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral(
+        "INSERT INTO devices(device_id, name, group_name, fw_version, status, last_seen, created_at)"
+        " VALUES(?, ?, ?, '-', 'offline', 0, ?)"));
+    q.addBindValue(deviceId);
+    q.addBindValue(name.isEmpty() ? deviceId : name);
+    q.addBindValue(group.isEmpty() ? QStringLiteral("默认分组") : group);
+    q.addBindValue(QDateTime::currentMSecsSinceEpoch());
+    if (!q.exec()) {
+        if (errorText) *errorText = q.lastError().text();
+        return false;
+    }
+    return true;
+}
+
+bool DatabaseManager::updateDevice(const QString &deviceId, const QString &name,
+                                   const QString &group)
+{
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral(
+        "UPDATE devices SET name=?, group_name=? WHERE device_id=?"));
+    q.addBindValue(name);
+    q.addBindValue(group);
+    q.addBindValue(deviceId);
+    return q.exec() && q.numRowsAffected() > 0;
+}
+
+bool DatabaseManager::deleteDevice(const QString &deviceId)
+{
+    // 只删档案，历史报文与事件保留（统计口径不受影响）
+    QSqlQuery q(m_db);
+    q.prepare(QStringLiteral("DELETE FROM devices WHERE device_id=?"));
+    q.addBindValue(deviceId);
+    return q.exec() && q.numRowsAffected() > 0;
+}
+
+QVector<ParsedMessage> DatabaseManager::recentMessages(int limit, qint64 sinceTs) const
+{
+    QVector<ParsedMessage> list;
+    QSqlQuery q(m_db);
+    if (sinceTs > 0) {
+        q.prepare(QStringLiteral(
+            "SELECT topic, device_id, msg_type, raw, ts, valid, err_msg FROM messages"
+            " WHERE ts >= ? ORDER BY ts DESC LIMIT ?"));
+        q.addBindValue(sinceTs);
+    } else {
+        q.prepare(QStringLiteral(
+            "SELECT topic, device_id, msg_type, raw, ts, valid, err_msg FROM messages"
+            " ORDER BY ts DESC LIMIT ?"));
+    }
+    q.addBindValue(limit);
+    if (!q.exec())
+        return list;
+
+    while (q.next()) {
+        ParsedMessage m;
+        m.topic    = q.value(0).toString();
+        m.deviceId = q.value(1).toString();
+        m.msgType  = q.value(2).toString();
+        m.raw      = q.value(3).toString().toUtf8();
+        m.timestamp = q.value(4).toLongLong();
+        m.valid    = q.value(5).toInt() != 0;
+        m.error    = q.value(6).toString();
+
+        // 载荷从原始报文里还原，保持与实时报文一致的结构
+        const QJsonObject obj = QJsonDocument::fromJson(m.raw).object();
+        m.seq     = obj.value(QStringLiteral("seq")).toInt();
+        m.payload = obj.value(QStringLiteral("payload")).toObject();
+        list.append(m);
+    }
+    return list;
+}
+
 int DatabaseManager::maxCommandSeq() const
 {
     QSqlQuery q(m_db);

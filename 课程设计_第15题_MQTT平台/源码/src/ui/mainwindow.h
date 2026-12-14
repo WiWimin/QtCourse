@@ -31,9 +31,15 @@ public:
 
     // 启动时直接定位到指定页面（截图、演示、调试用；越界自动忽略）
     void setStartPage(int index);
+    // 启动即回放指定时间窗口的历史消息，用于演示与截图
+    void showHistoryRange(int rangeIndex);
 
     // 演示 / 自动化测试入口：与界面「下发」按钮走完全相同的命令链路
     void demoSendCommands();
+    // 演示：对最早的三条待确认事件走一遍「备注 + 确认 / 关闭」，用于截图与答辩演示
+    void demoHandleEvents();
+    // 演示：向全部在线设备批量下发一次命令，验证广播与逐台应答匹配
+    void demoBroadcast();
 
 private slots:
     void switchPage(int index);
@@ -41,7 +47,12 @@ private slots:
     void onBrokerState(int state);
     void refreshStats();
     void onCommandChanged(int seq);
-    void onEventAckRequested(qint64 eventId);
+    void onEventAckRequested(qint64 eventId, const QString &note);
+    void onEventCloseRequested(qint64 eventId, const QString &note);
+    void onHistoryRequested(qint64 sinceTs, int limit);
+    void onDeviceAdded(const QString &deviceId, const QString &name, const QString &group);
+    void onDeviceUpdated(const QString &deviceId, const QString &name, const QString &group);
+    void onDeviceDeleted(const QString &deviceId);
 
 private:
     void buildSidebar();

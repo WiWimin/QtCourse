@@ -45,4 +45,25 @@ private:
     QString m_status;
 };
 
+// ---------------------------------------------------------------------------
+// 事件过滤代理：级别 + 处理状态（两列组合过滤，比单列 fixed string 更实用）
+// ---------------------------------------------------------------------------
+class EventFilterProxy : public QSortFilterProxyModel
+{
+    Q_OBJECT
+
+public:
+    explicit EventFilterProxy(QObject *parent = nullptr);
+
+    void setLevel(const QString &level);           // 全部 / info / warn / error
+    void setState(const QString &state);           // 全部 / pending / acked / closed
+
+protected:
+    bool filterAcceptsRow(int sourceRow, const QModelIndex &parent) const override;
+
+private:
+    QString m_level;
+    QString m_state;
+};
+
 #endif // MESSAGEFILTERPROXY_H

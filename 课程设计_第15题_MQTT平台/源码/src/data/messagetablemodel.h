@@ -25,6 +25,7 @@ public:
     QVariant headerData(int section, Qt::Orientation o, int role) const override;
 
     void addMessage(const ParsedMessage &msg);
+    void setMessages(const QVector<ParsedMessage> &msgs);   // 载入历史（整表替换）
     const ParsedMessage &messageAt(int row) const;
     void clear();
 

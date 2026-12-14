@@ -30,9 +30,24 @@ int main(int argc, char *argv[])
 
     w.show();
 
+    // 可选启动参数：--history N 打开消息页并回放第 N 个时间窗口（0 实时 / 1 一分钟 / 2 十分钟 / 3 今天）
+    const int hidx = args.indexOf(QStringLiteral("--history"));
+    if (hidx >= 0 && hidx + 1 < args.size())
+        QTimer::singleShot(1200, &w, [&w, hidx, args]() { w.showHistoryRange(args.at(hidx + 1).toInt()); });
+
     // 演示 / 自动化测试：等连接建立后按固定脚本下发命令
     if (args.contains(QStringLiteral("--demo-cmd"))) {
         QTimer::singleShot(2000, &w, [&w]() { w.demoSendCommands(); });
+    }
+
+    // 演示：向全部在线设备批量下发
+    if (args.contains(QStringLiteral("--demo-broadcast"))) {
+        QTimer::singleShot(2200, &w, [&w]() { w.demoBroadcast(); });
+    }
+
+    // 演示：对已入库的待确认事件走一遍备注 + 确认 / 关闭
+    if (args.contains(QStringLiteral("--demo-events"))) {
+        QTimer::singleShot(2500, &w, [&w]() { w.demoHandleEvents(); });
     }
 
     return app.exec();

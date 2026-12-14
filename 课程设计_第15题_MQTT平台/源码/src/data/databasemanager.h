@@ -67,6 +67,16 @@ public:
     QVector<DeviceInfo> devices() const;
     QVector<EventInfo>  events(int limit = 200) const;
     int ackEvent(qint64 eventId, const QString &note);
+    int closeEvent(qint64 eventId, const QString &note);
+
+    // 设备档案维护（手工建档 / 改名改分组 / 删除档案）
+    bool insertDevice(const QString &deviceId, const QString &name,
+                      const QString &group, QString *errorText = nullptr);
+    bool updateDevice(const QString &deviceId, const QString &name, const QString &group);
+    bool deleteDevice(const QString &deviceId);
+
+    // 历史消息查询：sinceTs 为 0 表示不限时间
+    QVector<ParsedMessage> recentMessages(int limit, qint64 sinceTs) const;
 
     // 命令记录落库（按 seq 覆盖写入，状态变化时反复调用即可）
     void saveCommand(int seq, const QString &deviceId, const QString &command,

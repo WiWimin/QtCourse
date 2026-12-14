@@ -76,6 +76,16 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(m_eventsPage, &EventsPage::ackRequested,
             this, &MainWindow::onEventAckRequested);
+    connect(m_eventsPage, &EventsPage::closeRequested,
+            this, &MainWindow::onEventCloseRequested);
+    connect(m_messagesPage, &MessagesPage::historyRequested,
+            this, &MainWindow::onHistoryRequested);
+    connect(m_devicesPage, &DevicesPage::deviceAdded,
+            this, &MainWindow::onDeviceAdded);
+    connect(m_devicesPage, &DevicesPage::deviceUpdated,
+            this, &MainWindow::onDeviceUpdated);
+    connect(m_devicesPage, &DevicesPage::deviceDeleted,
+            this, &MainWindow::onDeviceDeleted);
 
     initMqttWorker();
 
@@ -101,6 +111,14 @@ void MainWindow::setStartPage(int index)
         m_nav->setCurrentRow(index);
 }
 
+void MainWindow::showHistoryRange(int rangeIndex)
+{
+    if (!m_messagesPage)
+        return;
+    m_nav->setCurrentRow(2);
+    m_messagesPage->selectRange(rangeIndex);
+}
+
 void MainWindow::demoSendCommands()
 {
     // 三条命令覆盖三种结果：成功应答、成功应答、目标不存在（触发 5 秒超时）
@@ -110,6 +128,35 @@ void MainWindow::demoSendCommands()
                                 QStringLiteral("{\"seconds\":3}"));
     m_commandsPage->sendCommand(QStringLiteral("ghost-99"), QStringLiteral("reboot"),
                                 QStringLiteral("{}"));
+}
+
+void MainWindow::demoHandleEvents()
+{
+    if (!m_db)
+        return;
+    // 取最早的几条待确认事件，模拟值班人员处理后三种状态并存的效果
+    QVector<EventInfo> pending;
+    for (const auto &e : m_db->events(200)) {
+        if (e.ackState == QStringLiteral("pending"))
+            pending.append(e);
+    }
+    if (pending.isEmpty())
+        return;
+
+    // events() 按时间倒序，取最新的三条，处理结果正好落在列表顶部，便于演示观察
+    if (pending.size() >= 1)
+        m_db->closeEvent(pending.at(0).id, QStringLiteral("设备上报抖动，判定误报已关闭"));
+    if (pending.size() >= 2)
+        m_db->ackEvent(pending.at(1).id, QStringLiteral("已通知值班，现场确认为环境温度波动"));
+    if (pending.size() >= 3)
+        m_db->ackEvent(pending.at(2).id, QStringLiteral("已知悉，纳入本周巡检清单"));
+    refreshStats();
+}
+
+void MainWindow::demoBroadcast()
+{
+    if (m_commandsPage)
+        m_commandsPage->sendBroadcast(QStringLiteral("report_now"), QStringLiteral("{}"));
 }
 
 void MainWindow::buildSidebar()
@@ -258,9 +305,9 @@ void MainWindow::onParsedMessage(const ParsedMessage &msg)
     if (msg.valid && m_db && msg.msgType != QStringLiteral("cmd"))
         m_db->upsertDevice(msg);
 
-    // 3) 上屏（含非法报文，红色标记，便于异常演示）
-    if (m_messagesPage && m_messagesPage->model())
-        m_messagesPage->model()->addMessage(msg);
+    // 3) 上屏（含非法报文，红色标记，便于异常演示）；查历史时不再插入实时流
+    if (m_messagesPage)
+        m_messagesPage->appendLive(msg);
 
     // 4) 命令应答 → 交给命令管理器按 seq 匹配
     if (msg.valid && msg.msgType == QStringLiteral("cmd_ack") && m_cmdMgr) {
@@ -294,12 +341,60 @@ void MainWindow::onCommandChanged(int seq)
     }
 }
 
-void MainWindow::onEventAckRequested(qint64 eventId)
+void MainWindow::onEventAckRequested(qint64 eventId, const QString &note)
 {
     if (!m_db)
         return;
-    if (m_db->ackEvent(eventId, QString()) > 0)
+    if (m_db->ackEvent(eventId, note) > 0)
         statusBar()->showMessage(QStringLiteral("事件 %1 已确认").arg(eventId), 4000);
+    refreshStats();
+}
+
+void MainWindow::onEventCloseRequested(qint64 eventId, const QString &note)
+{
+    if (!m_db)
+        return;
+    if (m_db->closeEvent(eventId, note) > 0)
+        statusBar()->showMessage(QStringLiteral("事件 %1 已关闭").arg(eventId), 4000);
+    refreshStats();
+}
+
+void MainWindow::onHistoryRequested(qint64 sinceTs, int limit)
+{
+    if (!m_db || !m_messagesPage)
+        return;
+    const QVector<ParsedMessage> rows = m_db->recentMessages(limit, sinceTs);
+    m_messagesPage->loadHistory(rows);
+    statusBar()->showMessage(QStringLiteral("已从数据库载入 %1 条历史消息").arg(rows.size()), 4000);
+}
+
+void MainWindow::onDeviceAdded(const QString &deviceId, const QString &name, const QString &group)
+{
+    if (!m_db)
+        return;
+    QString err;
+    if (m_db->insertDevice(deviceId, name, group, &err))
+        statusBar()->showMessage(QStringLiteral("已新增设备 %1").arg(deviceId), 4000);
+    else
+        statusBar()->showMessage(QStringLiteral("新增失败（可能 ID 已存在）：%1").arg(err), 6000);
+    refreshStats();
+}
+
+void MainWindow::onDeviceUpdated(const QString &deviceId, const QString &name, const QString &group)
+{
+    if (!m_db)
+        return;
+    if (m_db->updateDevice(deviceId, name, group))
+        statusBar()->showMessage(QStringLiteral("已更新设备 %1").arg(deviceId), 4000);
+    refreshStats();
+}
+
+void MainWindow::onDeviceDeleted(const QString &deviceId)
+{
+    if (!m_db)
+        return;
+    if (m_db->deleteDevice(deviceId))
+        statusBar()->showMessage(QStringLiteral("已删除设备档案 %1").arg(deviceId), 4000);
     refreshStats();
 }
 

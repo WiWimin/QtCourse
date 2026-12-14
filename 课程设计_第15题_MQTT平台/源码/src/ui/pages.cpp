@@ -7,8 +7,11 @@
 #include "data/messagetablemodel.h"
 #include "ui/messagefilterproxy.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDateTime>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QFrame>
 #include <QGridLayout>
@@ -80,6 +83,56 @@ void styleTable(QTableView *t)
     t->horizontalHeader()->setHighlightSections(false);
     t->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
 }
+
+// 设备建档 / 编辑对话框：新增时允许填 ID，编辑时 ID 只读
+class DeviceEditDialog : public QDialog
+{
+public:
+    explicit DeviceEditDialog(QWidget *parent, bool editing,
+                              const QString &id = QString(),
+                              const QString &name = QString(),
+                              const QString &group = QString())
+        : QDialog(parent)
+    {
+        setWindowTitle(editing ? QStringLiteral("编辑设备") : QStringLiteral("新增设备"));
+        setMinimumWidth(360);
+
+        QVBoxLayout *outer = new QVBoxLayout(this);
+        QFormLayout *form = new QFormLayout;
+        form->setSpacing(10);
+
+        m_id = new QLineEdit(id, this);
+        m_id->setPlaceholderText(QStringLiteral("如 esp32-06"));
+        m_id->setEnabled(!editing);
+        m_name = new QLineEdit(name, this);
+        m_name->setPlaceholderText(QStringLiteral("如 会议室温湿度节点"));
+        m_group = new QLineEdit(group, this);
+        m_group->setPlaceholderText(QStringLiteral("如 会议室"));
+
+        form->addRow(QStringLiteral("设备 ID"), m_id);
+        form->addRow(QStringLiteral("名称"), m_name);
+        form->addRow(QStringLiteral("分组"), m_group);
+        outer->addLayout(form);
+
+        QDialogButtonBox *box = new QDialogButtonBox(
+            QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+        box->button(QDialogButtonBox::Ok)->setText(QStringLiteral("确定"));
+        box->button(QDialogButtonBox::Cancel)->setText(QStringLiteral("取消"));
+        outer->addWidget(box);
+
+        connect(box, &QDialogButtonBox::accepted, this, &QDialog::accept);
+        connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    }
+
+    QString deviceId() const { return m_id->text().trimmed(); }
+    QString deviceName() const { return m_name->text().trimmed(); }
+    QString groupName() const { return m_group->text().trimmed(); }
+
+private:
+    QLineEdit *m_id = nullptr;
+    QLineEdit *m_name = nullptr;
+    QLineEdit *m_group = nullptr;
+};
 
 } // namespace
 
@@ -182,8 +235,24 @@ DevicesPage::DevicesPage(QWidget *parent)
     m_statusBox->addItems({QStringLiteral("全部"), QStringLiteral("在线"), QStringLiteral("离线")});
     m_statusBox->setMinimumWidth(110);
 
+    QPushButton *addBtn = new QPushButton(QStringLiteral("新增"), filterCard);
+    addBtn->setObjectName("PrimaryBtn");
+    addBtn->setFixedWidth(72);
+    m_editBtn = new QPushButton(QStringLiteral("编辑"), filterCard);
+    m_editBtn->setObjectName("GhostBtn");
+    m_editBtn->setFixedWidth(72);
+    m_delBtn = new QPushButton(QStringLiteral("删除"), filterCard);
+    m_delBtn->setObjectName("GhostBtn");
+    m_delBtn->setFixedWidth(72);
+    m_editBtn->setEnabled(false);
+    m_delBtn->setEnabled(false);
+
     filterLay->addWidget(m_keyword, 1);
     filterLay->addWidget(m_statusBox);
+    filterLay->addSpacing(6);
+    filterLay->addWidget(addBtn);
+    filterLay->addWidget(m_editBtn);
+    filterLay->addWidget(m_delBtn);
     outer->addWidget(filterCard);
     outer->addSpacing(12);
 
@@ -232,6 +301,59 @@ DevicesPage::DevicesPage(QWidget *parent)
             this, &DevicesPage::onFilterChanged);
     connect(m_table->selectionModel(), &QItemSelectionModel::selectionChanged,
             this, &DevicesPage::onSelectionChanged);
+    connect(addBtn, &QPushButton::clicked, this, &DevicesPage::onAddClicked);
+    connect(m_editBtn, &QPushButton::clicked, this, &DevicesPage::onEditClicked);
+    connect(m_delBtn, &QPushButton::clicked, this, &DevicesPage::onDeleteClicked);
+}
+
+QString DevicesPage::selectedDeviceId() const
+{
+    const QModelIndexList rows = m_table->selectionModel()->selectedRows();
+    if (rows.isEmpty())
+        return QString();
+    return m_model->deviceAt(m_proxy->mapToSource(rows.first()).row()).deviceId;
+}
+
+void DevicesPage::onAddClicked()
+{
+    DeviceEditDialog dlg(this, false);
+    if (dlg.exec() != QDialog::Accepted)
+        return;
+    if (dlg.deviceId().isEmpty()) {
+        QMessageBox::warning(this, QStringLiteral("新增设备"),
+                             QStringLiteral("设备 ID 不能为空"));
+        return;
+    }
+    emit deviceAdded(dlg.deviceId(), dlg.deviceName(), dlg.groupName());
+}
+
+void DevicesPage::onEditClicked()
+{
+    const QString id = selectedDeviceId();
+    if (id.isEmpty())
+        return;
+
+    const QModelIndexList rows = m_table->selectionModel()->selectedRows();
+    const DeviceInfo &d = m_model->deviceAt(m_proxy->mapToSource(rows.first()).row());
+
+    DeviceEditDialog dlg(this, true, d.deviceId, d.name, d.groupName);
+    if (dlg.exec() != QDialog::Accepted)
+        return;
+    emit deviceUpdated(id, dlg.deviceName(), dlg.groupName());
+}
+
+void DevicesPage::onDeleteClicked()
+{
+    const QString id = selectedDeviceId();
+    if (id.isEmpty())
+        return;
+
+    const auto ret = QMessageBox::question(
+        this, QStringLiteral("删除设备"),
+        QStringLiteral("确定删除设备档案 %1 吗？\n\n历史报文与事件会保留，仅移除档案。").arg(id),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (ret == QMessageBox::Yes)
+        emit deviceDeleted(id);
 }
 
 void DevicesPage::setDevices(const QVector<DeviceInfo> &devices)
@@ -266,11 +388,15 @@ void DevicesPage::onFilterChanged()
 
 void DevicesPage::onSelectionChanged()
 {
-    const QModelIndexList rows = m_table->selectionModel()->selectedRows();
-    if (rows.isEmpty()) {
+    const bool has = !m_table->selectionModel()->selectedRows().isEmpty();
+    if (m_editBtn) m_editBtn->setEnabled(has);
+    if (m_delBtn)  m_delBtn->setEnabled(has);
+
+    if (!has) {
         m_detail->clear();
         return;
     }
+    const QModelIndexList rows = m_table->selectionModel()->selectedRows();
     const DeviceInfo &d = m_model->deviceAt(m_proxy->mapToSource(rows.first()).row());
 
     QString text;
@@ -328,8 +454,14 @@ MessagesPage::MessagesPage(QWidget *parent)
                          QStringLiteral("cmd_ack")});
     m_typeBox->setMinimumWidth(130);
 
+    m_rangeBox = new QComboBox(filterCard);
+    m_rangeBox->addItems({QStringLiteral("实时"), QStringLiteral("最近 1 分钟"),
+                          QStringLiteral("最近 10 分钟"), QStringLiteral("今天")});
+    m_rangeBox->setMinimumWidth(120);
+
     filterLay->addWidget(m_keyword, 1);
     filterLay->addWidget(m_typeBox);
+    filterLay->addWidget(m_rangeBox);
     outer->addWidget(filterCard);
     outer->addSpacing(12);
 
@@ -374,11 +506,66 @@ MessagesPage::MessagesPage(QWidget *parent)
     connect(m_table->selectionModel(), &QItemSelectionModel::selectionChanged,
             this, &MessagesPage::onSelectionChanged);
 
-    // 首条消息到达时自动选中，让详情区默认有内容；用户一旦手动选择就不再抢焦点
+    // 首条消息到达时自动选中，让详情区默认有内容；停在最新一行时跟随刷新详情，
+    // 用户选了别的行就不再抢焦点（否则行号会随新消息前插而错位）
     connect(m_model, &MessageTableModel::rowsInserted, this, [this]() {
-        if (!m_table->selectionModel()->hasSelection() && m_table->model()->rowCount() > 0)
+        if (m_table->model()->rowCount() == 0)
+            return;
+        if (!m_table->selectionModel()->hasSelection())
             m_table->selectRow(0);
+        else if (m_table->selectionModel()->isRowSelected(0, QModelIndex()))
+            onSelectionChanged();
     });
+    connect(m_rangeBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &MessagesPage::onRangeChanged);
+}
+
+void MessagesPage::onRangeChanged()
+{
+    const int idx = m_rangeBox->currentIndex();
+    if (idx == 0) {                       // 实时模式：保留内存里的实时流水
+        return;
+    }
+
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    qint64 since = 0;
+    if (idx == 1)
+        since = now - 60 * 1000LL;
+    else if (idx == 2)
+        since = now - 600 * 1000LL;
+    else
+        since = QDateTime(QDate::currentDate(), QTime(0, 0)).toMSecsSinceEpoch();
+
+    emit historyRequested(since, 500);
+}
+
+void MessagesPage::appendLive(const ParsedMessage &msg)
+{
+    // 只有在「实时」档才把新报文插进表里；查历史时保持这一屏不被新消息冲掉
+    if (m_rangeBox->currentIndex() != 0)
+        return;
+    m_model->addMessage(msg);
+}
+
+void MessagesPage::loadHistory(const QVector<ParsedMessage> &messages)
+{
+    // 先清选区再重选首行：否则行号不变时视图不会重新发 selectionChanged，
+    // 详情区会停留在上一批数据的那一条（实测踩到过）
+    m_table->selectionModel()->clearSelection();
+    m_model->setMessages(messages);
+    if (m_table->model()->rowCount() > 0) {
+        m_table->selectRow(0);
+        // 兜底：模型整体重置后选区信号不一定再发一次，这里强制刷新详情
+        onSelectionChanged();
+    } else {
+        m_detail->clear();
+    }
+}
+
+void MessagesPage::selectRange(int index)
+{
+    if (index >= 0 && index < m_rangeBox->count())
+        m_rangeBox->setCurrentIndex(index);   // 触发 onRangeChanged，走一次历史查询
 }
 
 void MessagesPage::onFilterChanged()
@@ -449,6 +636,8 @@ CommandsPage::CommandsPage(CommandManager *manager, QWidget *parent)
     m_paramEdit->setText(QStringLiteral("{\"on\":true}"));
     m_paramEdit->setPlaceholderText(QStringLiteral("参数 JSON，如 {\"on\":true}"));
 
+    m_broadcast = new QCheckBox(QStringLiteral("广播到全部在线设备"), formCard);
+
     QPushButton *sendBtn = new QPushButton(QStringLiteral("下发"), formCard);
     sendBtn->setObjectName("PrimaryBtn");
     sendBtn->setFixedWidth(88);
@@ -461,6 +650,7 @@ CommandsPage::CommandsPage(CommandManager *manager, QWidget *parent)
     row->addSpacing(8);
     row->addWidget(new QLabel(QStringLiteral("参数"), formCard));
     row->addWidget(m_paramEdit, 1);
+    row->addWidget(m_broadcast);
     row->addWidget(sendBtn);
     formLay->addLayout(row);
 
@@ -505,6 +695,7 @@ CommandsPage::CommandsPage(CommandManager *manager, QWidget *parent)
 
 void CommandsPage::setDevices(const QStringList &deviceIds)
 {
+    m_onlineIds = deviceIds;
     const QString current = m_deviceBox->currentText();
     m_deviceBox->clear();
     m_deviceBox->addItems(deviceIds);
@@ -529,12 +720,28 @@ void CommandsPage::sendCommand(const QString &deviceId, const QString &command,
                        .arg(command, deviceId).arg(seq));
 }
 
+void CommandsPage::sendBroadcast(const QString &command, const QString &paramsJson)
+{
+    // 批量下发：每台设备独立 seq，各自匹配自己的应答（应答按 seq + deviceId 双条件）
+    const QStringList targets = m_onlineIds.isEmpty()
+        ? QStringList{m_deviceBox->currentText()} : m_onlineIds;
+    for (const QString &id : targets)
+        sendCommand(id, command, paramsJson);
+    m_tip->setText(QStringLiteral("已向 %1 台设备批量下发 %2").arg(targets.size()).arg(command));
+}
+
 void CommandsPage::onSendClicked()
 {
-    if (m_deviceBox->currentText().isEmpty()) {
+    if (m_deviceBox->currentText().isEmpty() && !m_broadcast->isChecked()) {
         m_tip->setText(QStringLiteral("没有可选设备：请先让设备上报一次报文"));
         return;
     }
+
+    if (m_broadcast->isChecked()) {
+        sendBroadcast(m_commandBox->currentText(), m_paramEdit->text());
+        return;
+    }
+
     sendCommand(m_deviceBox->currentText(), m_commandBox->currentText(),
                 m_paramEdit->text());
 }
@@ -580,13 +787,30 @@ EventsPage::EventsPage(QWidget *parent)
                           QStringLiteral("warn"), QStringLiteral("error")});
     m_levelBox->setMinimumWidth(110);
 
-    QPushButton *ackBtn = new QPushButton(QStringLiteral("确认选中事件"), filterCard);
+    m_stateBox = new QComboBox(filterCard);
+    m_stateBox->addItem(QStringLiteral("全部"), QString());
+    m_stateBox->addItem(QStringLiteral("待确认"), QStringLiteral("pending"));
+    m_stateBox->addItem(QStringLiteral("已确认"), QStringLiteral("acked"));
+    m_stateBox->addItem(QStringLiteral("已关闭"), QStringLiteral("closed"));
+    m_stateBox->setMinimumWidth(110);
+
+    m_noteEdit = new QLineEdit(filterCard);
+    m_noteEdit->setPlaceholderText(QStringLiteral("处理备注（可选）"));
+    m_noteEdit->setMinimumWidth(180);
+
+    QPushButton *ackBtn = new QPushButton(QStringLiteral("确认选中"), filterCard);
     ackBtn->setObjectName("PrimaryBtn");
+    QPushButton *closeBtn = new QPushButton(QStringLiteral("关闭选中"), filterCard);
+    closeBtn->setObjectName("GhostBtn");
 
     filterLay->addWidget(new QLabel(QStringLiteral("级别"), filterCard));
     filterLay->addWidget(m_levelBox);
-    filterLay->addStretch();
+    filterLay->addSpacing(6);
+    filterLay->addWidget(new QLabel(QStringLiteral("状态"), filterCard));
+    filterLay->addWidget(m_stateBox);
+    filterLay->addWidget(m_noteEdit, 1);
     filterLay->addWidget(ackBtn);
+    filterLay->addWidget(closeBtn);
     outer->addWidget(filterCard);
     outer->addSpacing(12);
 
@@ -595,9 +819,8 @@ EventsPage::EventsPage(QWidget *parent)
     tableLay->addWidget(makeCardTitle(QStringLiteral("事件列表"), tableCard));
 
     m_model = new EventTableModel(this);
-    m_proxy = new QSortFilterProxyModel(this);
+    m_proxy = new EventFilterProxy(this);
     m_proxy->setSourceModel(m_model);
-    m_proxy->setFilterKeyColumn(EventTableModel::ColLevel);
 
     m_table = new QTableView(tableCard);
     m_table->setModel(m_proxy);
@@ -613,7 +836,10 @@ EventsPage::EventsPage(QWidget *parent)
     outer->addWidget(tableCard, 1);
 
     connect(ackBtn, &QPushButton::clicked, this, &EventsPage::onAckClicked);
+    connect(closeBtn, &QPushButton::clicked, this, &EventsPage::onCloseClicked);
     connect(m_levelBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, &EventsPage::onFilterChanged);
+    connect(m_stateBox, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &EventsPage::onFilterChanged);
 }
 
@@ -624,8 +850,8 @@ void EventsPage::setEvents(const QVector<EventInfo> &events)
 
 void EventsPage::onFilterChanged()
 {
-    const QString level = m_levelBox->currentText();
-    m_proxy->setFilterFixedString(level == QStringLiteral("全部") ? QString() : level);
+    m_proxy->setLevel(m_levelBox->currentText());
+    m_proxy->setState(m_stateBox->currentData().toString());
 }
 
 void EventsPage::onAckClicked()
@@ -636,5 +862,16 @@ void EventsPage::onAckClicked()
     const EventInfo &e = m_model->eventAt(m_proxy->mapToSource(rows.first()).row());
     if (e.ackState != QStringLiteral("pending"))
         return;
-    emit ackRequested(e.id);
+    emit ackRequested(e.id, m_noteEdit->text().trimmed());
+    m_noteEdit->clear();
+}
+
+void EventsPage::onCloseClicked()
+{
+    const QModelIndexList rows = m_table->selectionModel()->selectedRows();
+    if (rows.isEmpty())
+        return;
+    const EventInfo &e = m_model->eventAt(m_proxy->mapToSource(rows.first()).row());
+    emit closeRequested(e.id, m_noteEdit->text().trimmed());
+    m_noteEdit->clear();
 }

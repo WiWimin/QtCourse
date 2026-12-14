@@ -1,5 +1,6 @@
 #include "ui/messagefilterproxy.h"
 #include "data/devicetablemodel.h"
+#include "data/eventtablemodel.h"
 #include "data/messagetablemodel.h"
 
 MessageFilterProxy::MessageFilterProxy(QObject *parent)
@@ -76,4 +77,38 @@ bool DeviceFilterProxy::filterAcceptsRow(int sourceRow, const QModelIndex &paren
     return d.deviceId.contains(m_keyword, Qt::CaseInsensitive)
         || d.name.contains(m_keyword, Qt::CaseInsensitive)
         || d.groupName.contains(m_keyword, Qt::CaseInsensitive);
+}
+
+// ------------------------------ 事件过滤 -----------------------------------
+
+EventFilterProxy::EventFilterProxy(QObject *parent)
+    : QSortFilterProxyModel(parent)
+{
+}
+
+void EventFilterProxy::setLevel(const QString &level)
+{
+    m_level = (level == QStringLiteral("全部")) ? QString() : level;
+    invalidateFilter();
+}
+
+void EventFilterProxy::setState(const QString &state)
+{
+    m_state = (state == QStringLiteral("全部")) ? QString() : state;
+    invalidateFilter();
+}
+
+bool EventFilterProxy::filterAcceptsRow(int sourceRow, const QModelIndex &parent) const
+{
+    Q_UNUSED(parent)
+    const auto *model = qobject_cast<EventTableModel *>(sourceModel());
+    if (!model)
+        return true;
+
+    const EventInfo &e = model->eventAt(sourceRow);
+    if (!m_level.isEmpty() && e.level != m_level)
+        return false;
+    if (!m_state.isEmpty() && e.ackState != m_state)
+        return false;
+    return true;
 }

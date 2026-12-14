@@ -84,6 +84,15 @@ void MessageTableModel::addMessage(const ParsedMessage &msg)
     }
 }
 
+void MessageTableModel::setMessages(const QVector<ParsedMessage> &msgs)
+{
+    beginResetModel();
+    m_rows = msgs;
+    if (m_rows.size() > m_maxRows)
+        m_rows.resize(m_maxRows);
+    endResetModel();
+}
+
 const ParsedMessage &MessageTableModel::messageAt(int row) const
 {
     static const ParsedMessage empty;
