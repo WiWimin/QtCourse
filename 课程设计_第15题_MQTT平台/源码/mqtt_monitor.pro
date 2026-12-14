@@ -30,6 +30,7 @@ SOURCES += \
 
 HEADERS += \
     src/ui/theme.h \
+    src/ui/icons.h \
     src/ui/mainwindow.h \
     src/ui/pages.h \
     src/ui/messagefilterproxy.h \
@@ -43,3 +44,6 @@ HEADERS += \
     src/data/eventtablemodel.h \
     src/data/commandtablemodel.h \
     src/data/topictreemodel.h
+
+# 图标资源：Lucide 线性图标，灰 / 蓝 / 白三套变体（见 resources/icons/README.md）
+RESOURCES += mqtt_monitor.qrc

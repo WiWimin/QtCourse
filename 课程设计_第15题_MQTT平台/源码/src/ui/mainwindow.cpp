@@ -4,6 +4,7 @@
 #include "core/mqttclientworker.h"
 #include "data/databasemanager.h"
 #include "data/messagetablemodel.h"
+#include "ui/icons.h"
 #include "pages.h"
 
 #include <QCoreApplication>
@@ -193,11 +194,22 @@ void MainWindow::buildSidebar()
     m_nav->setObjectName("Nav");
     m_nav->setFrameShape(QFrame::NoFrame);
     m_nav->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    m_nav->addItem(QStringLiteral("总览看板"));
-    m_nav->addItem(QStringLiteral("设备管理"));
-    m_nav->addItem(QStringLiteral("消息监控"));
-    m_nav->addItem(QStringLiteral("命令与应答"));
-    m_nav->addItem(QStringLiteral("事件与告警"));
+    m_nav->setIconSize(QSize(18, 18));
+
+    // 导航项：文字 + Lucide 线性图标（选中态换蓝色版，见 switchPage）
+    const QVector<QPair<QString, QString>> navItems = {
+        {QStringLiteral("layout-dashboard"), QStringLiteral("总览看板")},
+        {QStringLiteral("cpu"),              QStringLiteral("设备管理")},
+        {QStringLiteral("messages-square"),  QStringLiteral("消息监控")},
+        {QStringLiteral("terminal"),         QStringLiteral("命令与应答")},
+        {QStringLiteral("bell-ring"),        QStringLiteral("事件与告警")},
+    };
+    for (const auto &pair : navItems) {
+        QListWidgetItem *item = new QListWidgetItem(pair.second);
+        item->setIcon(Icons::gray(pair.first));
+        item->setData(Qt::UserRole, pair.first);
+        m_nav->addItem(item);
+    }
     // 列表按条目数固定高度，避免 5 项被布局压缩后最后一项不可见
     m_nav->setFixedHeight(m_nav->count() * 44 + 12);
     lay->addWidget(m_nav);
@@ -219,6 +231,12 @@ void MainWindow::buildSidebar()
     m_brokerState = new QLabel(QStringLiteral("Broker 未连接"), statusBox);
     m_brokerState->setObjectName("BrokerState");
 
+    // 连接状态：插头图标 + 状态点 + 文字
+    QLabel *plug = new QLabel(statusBox);
+    plug->setPixmap(Icons::gray(QStringLiteral("plug-zap")).pixmap(15, 15));
+    plug->setFixedSize(15, 15);
+
+    sLay->addWidget(plug);
     sLay->addWidget(m_brokerDot);
     sLay->addWidget(m_brokerState);
     sLay->addStretch();
@@ -454,4 +472,15 @@ void MainWindow::switchPage(int index)
     if (index < 0 || index >= m_pages->count())
         return;
     m_pages->setCurrentIndex(index);
+
+    // 选中项图标换蓝色，其余回灰色（QListWidget 不会替我们做这件事）
+    if (m_nav) {
+        for (int i = 0; i < m_nav->count(); ++i) {
+            QListWidgetItem *item = m_nav->item(i);
+            const QString iconName = item->data(Qt::UserRole).toString();
+            if (iconName.isEmpty())
+                continue;
+            item->setIcon(i == index ? Icons::blue(iconName) : Icons::gray(iconName));
+        }
+    }
 }

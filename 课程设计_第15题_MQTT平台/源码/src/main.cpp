@@ -18,6 +18,8 @@ int main(int argc, char *argv[])
 
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("IotMqttMonitor"));
+    // 窗口 / 任务栏图标：与侧边栏品牌一致的线性塔形图标
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/blue/radio-tower.svg")));
     app.setStyleSheet(QString::fromUtf8(Theme::kStyleSheet));
 
     MainWindow w;

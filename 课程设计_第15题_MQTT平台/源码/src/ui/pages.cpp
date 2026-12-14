@@ -6,6 +6,7 @@
 #include "data/eventtablemodel.h"
 #include "data/messagetablemodel.h"
 #include "data/topictreemodel.h"
+#include "ui/icons.h"
 #include "ui/messagefilterproxy.h"
 
 #include <QCheckBox>
@@ -65,11 +66,48 @@ QLabel *makeHint(const QString &text, QWidget *parent)
     return l;
 }
 
+// 卡片标题文字
 QLabel *makeCardTitle(const QString &text, QWidget *parent)
 {
     QLabel *l = new QLabel(text, parent);
     l->setObjectName("CardTitle");
     return l;
+}
+
+// 小图标：卡片标题、按钮或统计卡上的线性图标
+QLabel *makeIconLabel(const QString &iconName, int size, QWidget *parent,
+                      const QString &tint = QStringLiteral("gray"))
+{
+    QLabel *l = new QLabel(parent);
+    l->setPixmap(Icons::get(iconName, tint).pixmap(size, size));
+    l->setFixedSize(size, size);
+    return l;
+}
+
+// 页面标题行：蓝色线性图标 + 标题，给每页一个视觉锚点
+QWidget *makeTitleRow(const QString &iconName, const QString &text, QWidget *parent)
+{
+    QWidget *row = new QWidget(parent);
+    QHBoxLayout *lay = new QHBoxLayout(row);
+    lay->setContentsMargins(0, 0, 0, 0);
+    lay->setSpacing(9);
+    lay->addWidget(makeIconLabel(iconName, 20, row, QStringLiteral("blue")));
+    lay->addWidget(makeTitle(text, row));
+    lay->addStretch();
+    return row;
+}
+
+// 卡片标题行：小图标 + 文字（用于「消息流水」「Topic 树」这类内容卡）
+QWidget *makeCardHead(const QString &iconName, const QString &text, QWidget *parent)
+{
+    QWidget *row = new QWidget(parent);
+    QHBoxLayout *lay = new QHBoxLayout(row);
+    lay->setContentsMargins(0, 0, 0, 0);
+    lay->setSpacing(7);
+    lay->addWidget(makeIconLabel(iconName, 16, row));
+    lay->addWidget(makeCardTitle(text, row));
+    lay->addStretch();
+    return row;
 }
 
 void styleTable(QTableView *t)
@@ -148,7 +186,8 @@ OverviewPage::OverviewPage(QWidget *parent)
     outer->setContentsMargins(28, 24, 28, 24);
     outer->setSpacing(6);
 
-    outer->addWidget(makeTitle(QStringLiteral("总览看板"), this));
+    outer->addWidget(makeTitleRow(QStringLiteral("layout-dashboard"),
+                                  QStringLiteral("总览看板"), this));
     outer->addWidget(makeHint(
         QStringLiteral("Broker 连接状态、设备在线概况与最近事件的集中视图"), this));
     outer->addSpacing(16);
@@ -158,6 +197,8 @@ OverviewPage::OverviewPage(QWidget *parent)
     stats->setSpacing(14);
     const QStringList names = {QStringLiteral("设备总数"), QStringLiteral("在线设备"),
                                QStringLiteral("今日消息"), QStringLiteral("待处理事件")};
+    const QStringList statIcons = {QStringLiteral("cpu"), QStringLiteral("wifi"),
+                                   QStringLiteral("messages-square"), QStringLiteral("bell-ring")};
     QLabel **valueSink[4] = {&m_vDevices, &m_vOnline, &m_vToday, &m_vPending};
 
     for (int i = 0; i < names.size(); ++i) {
@@ -165,12 +206,17 @@ OverviewPage::OverviewPage(QWidget *parent)
         QFrame *card = makeCard(this, &lay, 18);
         card->setMinimumHeight(96);
 
-        QLabel *name = makeHint(names.at(i), card);
+        QHBoxLayout *head = new QHBoxLayout;
+        head->setSpacing(7);
+        head->addWidget(makeIconLabel(statIcons.at(i), 16, card, QStringLiteral("blue")));
+        head->addWidget(makeHint(names.at(i), card));
+        head->addStretch();
+
         QLabel *value = new QLabel(QStringLiteral("0"), card);
         value->setStyleSheet(QStringLiteral("font-size:26px; font-weight:700; color:#2f6fed;"));
         *valueSink[i] = value;
 
-        lay->addWidget(name);
+        lay->addLayout(head);
         lay->addWidget(value);
         stats->addWidget(card, 0, i);
     }
@@ -179,7 +225,7 @@ OverviewPage::OverviewPage(QWidget *parent)
 
     QVBoxLayout *lay = nullptr;
     QFrame *recent = makeCard(this, &lay, 20);
-    lay->addWidget(makeCardTitle(QStringLiteral("最近事件"), recent));
+    lay->addWidget(makeCardHead(QStringLiteral("bell-ring"), QStringLiteral("最近事件"), recent));
 
     m_recentList = new QListWidget(recent);
     m_recentList->setFrameShape(QFrame::NoFrame);
@@ -200,7 +246,15 @@ void OverviewPage::addRecentEvent(const QString &text)
 {
     if (!m_recentList)
         return;
-    m_recentList->insertItem(0, text);
+
+    QListWidgetItem *item = new QListWidgetItem(text);
+    // 按级别上图标色：warn 橙、error 红，其余灰
+    const QString level = text.contains(QStringLiteral("[error]")) ? QStringLiteral("error")
+                        : text.contains(QStringLiteral("[warn]"))  ? QStringLiteral("warn")
+                                                                   : QStringLiteral("info");
+    item->setIcon(Icons::forLevel(QStringLiteral("bell-ring"), level));
+    m_recentList->insertItem(0, item);
+    m_recentList->setIconSize(QSize(14, 14));
     while (m_recentList->count() > 10)
         delete m_recentList->takeItem(m_recentList->count() - 1);
 }
@@ -215,7 +269,7 @@ DevicesPage::DevicesPage(QWidget *parent)
     outer->setContentsMargins(28, 24, 28, 24);
     outer->setSpacing(6);
 
-    outer->addWidget(makeTitle(QStringLiteral("设备管理"), this));
+    outer->addWidget(makeTitleRow(QStringLiteral("cpu"), QStringLiteral("设备管理"), this));
     outer->addWidget(makeHint(
         QStringLiteral("设备档案与在线状态，状态由心跳超时判定自动维护"), this));
     outer->addSpacing(14);
@@ -239,13 +293,16 @@ DevicesPage::DevicesPage(QWidget *parent)
 
     QPushButton *addBtn = new QPushButton(QStringLiteral("新增"), filterCard);
     addBtn->setObjectName("PrimaryBtn");
-    addBtn->setFixedWidth(72);
+    addBtn->setIcon(Icons::white(QStringLiteral("plus")));
+    addBtn->setFixedWidth(84);
     m_editBtn = new QPushButton(QStringLiteral("编辑"), filterCard);
     m_editBtn->setObjectName("GhostBtn");
-    m_editBtn->setFixedWidth(72);
+    m_editBtn->setIcon(Icons::gray(QStringLiteral("pencil")));
+    m_editBtn->setFixedWidth(84);
     m_delBtn = new QPushButton(QStringLiteral("删除"), filterCard);
     m_delBtn->setObjectName("GhostBtn");
-    m_delBtn->setFixedWidth(72);
+    m_delBtn->setIcon(Icons::gray(QStringLiteral("trash-2")));
+    m_delBtn->setFixedWidth(84);
     m_editBtn->setEnabled(false);
     m_delBtn->setEnabled(false);
 
@@ -264,7 +321,7 @@ DevicesPage::DevicesPage(QWidget *parent)
 
     QVBoxLayout *tableLay = nullptr;
     QFrame *tableCard = makeCard(this, &tableLay);
-    tableLay->addWidget(makeCardTitle(QStringLiteral("设备列表"), tableCard));
+    tableLay->addWidget(makeCardHead(QStringLiteral("cpu"), QStringLiteral("设备列表"), tableCard));
 
     m_model = new DeviceTableModel(this);
     m_proxy = new DeviceFilterProxy(this);
@@ -285,7 +342,7 @@ DevicesPage::DevicesPage(QWidget *parent)
 
     QVBoxLayout *detailLay = nullptr;
     QFrame *detailCard = makeCard(this, &detailLay);
-    detailLay->addWidget(makeCardTitle(QStringLiteral("设备详情"), detailCard));
+    detailLay->addWidget(makeCardHead(QStringLiteral("info"), QStringLiteral("设备详情"), detailCard));
 
     m_detail = new QPlainTextEdit(detailCard);
     m_detail->setReadOnly(true);
@@ -433,7 +490,8 @@ MessagesPage::MessagesPage(QWidget *parent)
     outer->setContentsMargins(28, 24, 28, 24);
     outer->setSpacing(6);
 
-    outer->addWidget(makeTitle(QStringLiteral("消息监控"), this));
+    outer->addWidget(makeTitleRow(QStringLiteral("messages-square"),
+                                  QStringLiteral("消息监控"), this));
     outer->addWidget(makeHint(
         QStringLiteral("实时消息流水，支持按类型与关键字过滤，选中行可查看原始报文"), this));
     outer->addSpacing(14);
@@ -476,10 +534,11 @@ MessagesPage::MessagesPage(QWidget *parent)
     QFrame *treeCard = makeCard(this, &treeLay);
     treeCard->setFixedWidth(340);
     QHBoxLayout *treeHead = new QHBoxLayout;
-    treeHead->addWidget(makeCardTitle(QStringLiteral("Topic 树"), treeCard));
+    treeHead->addWidget(makeCardHead(QStringLiteral("list"), QStringLiteral("Topic 树"), treeCard));
     treeHead->addStretch();
     QPushButton *clearTopicBtn = new QPushButton(QStringLiteral("全部"), treeCard);
-    clearTopicBtn->setFixedWidth(56);
+    clearTopicBtn->setIcon(Icons::gray(QStringLiteral("list")));
+    clearTopicBtn->setFixedWidth(72);
     treeHead->addWidget(clearTopicBtn);
     treeLay->addLayout(treeHead);
 
@@ -518,7 +577,8 @@ MessagesPage::MessagesPage(QWidget *parent)
 
     QVBoxLayout *tableLay = nullptr;
     QFrame *tableCard = makeCard(this, &tableLay);
-    tableLay->addWidget(makeCardTitle(QStringLiteral("消息流水"), tableCard));
+    tableLay->addWidget(makeCardHead(QStringLiteral("messages-square"),
+                                     QStringLiteral("消息流水"), tableCard));
 
     m_model = new MessageTableModel(this);
     m_proxy = new MessageFilterProxy(this);
@@ -538,7 +598,8 @@ MessagesPage::MessagesPage(QWidget *parent)
 
     QVBoxLayout *detailLay = nullptr;
     QFrame *detailCard = makeCard(this, &detailLay);
-    detailLay->addWidget(makeCardTitle(QStringLiteral("报文详情"), detailCard));
+    detailLay->addWidget(makeCardHead(QStringLiteral("info"),
+                                      QStringLiteral("报文详情"), detailCard));
 
     m_detail = new QPlainTextEdit(detailCard);
     m_detail->setReadOnly(true);
@@ -723,7 +784,8 @@ CommandsPage::CommandsPage(CommandManager *manager, QWidget *parent)
     outer->setContentsMargins(28, 24, 28, 24);
     outer->setSpacing(6);
 
-    outer->addWidget(makeTitle(QStringLiteral("命令与应答"), this));
+    outer->addWidget(makeTitleRow(QStringLiteral("terminal"),
+                                  QStringLiteral("命令与应答"), this));
     outer->addWidget(makeHint(
         QStringLiteral("向设备下发控制命令，按 seq 匹配应答，5 秒未应答自动判超时"), this));
     outer->addSpacing(14);
@@ -731,7 +793,8 @@ CommandsPage::CommandsPage(CommandManager *manager, QWidget *parent)
     // 下发表单
     QVBoxLayout *formLay = nullptr;
     QFrame *formCard = makeCard(this, &formLay);
-    formLay->addWidget(makeCardTitle(QStringLiteral("下发命令"), formCard));
+    formLay->addWidget(makeCardHead(QStringLiteral("radio-tower"),
+                                    QStringLiteral("下发命令"), formCard));
 
     QHBoxLayout *row = new QHBoxLayout;
     row->setSpacing(10);
@@ -753,7 +816,8 @@ CommandsPage::CommandsPage(CommandManager *manager, QWidget *parent)
 
     QPushButton *sendBtn = new QPushButton(QStringLiteral("下发"), formCard);
     sendBtn->setObjectName("PrimaryBtn");
-    sendBtn->setFixedWidth(88);
+    sendBtn->setIcon(Icons::white(QStringLiteral("send")));
+    sendBtn->setFixedWidth(92);
 
     row->addWidget(new QLabel(QStringLiteral("目标设备"), formCard));
     row->addWidget(m_deviceBox);
@@ -778,10 +842,11 @@ CommandsPage::CommandsPage(CommandManager *manager, QWidget *parent)
     QFrame *tableCard = makeCard(this, &tableLay);
 
     QHBoxLayout *head = new QHBoxLayout;
-    head->addWidget(makeCardTitle(QStringLiteral("命令队列"), tableCard));
+    head->addWidget(makeCardHead(QStringLiteral("terminal"), QStringLiteral("命令队列"), tableCard));
     head->addStretch();
     QPushButton *retryBtn = new QPushButton(QStringLiteral("重试选中"), tableCard);
     retryBtn->setObjectName("GhostBtn");
+    retryBtn->setIcon(Icons::gray(QStringLiteral("rotate-ccw")));
     head->addWidget(retryBtn);
     tableLay->addLayout(head);
 
@@ -883,7 +948,8 @@ EventsPage::EventsPage(QWidget *parent)
     outer->setContentsMargins(28, 24, 28, 24);
     outer->setSpacing(6);
 
-    outer->addWidget(makeTitle(QStringLiteral("事件与告警"), this));
+    outer->addWidget(makeTitleRow(QStringLiteral("bell-ring"),
+                                  QStringLiteral("事件与告警"), this));
     outer->addWidget(makeHint(
         QStringLiteral("设备上报的事件与告警，可确认处理并计入待处理数量"), this));
     outer->addSpacing(14);
@@ -913,8 +979,10 @@ EventsPage::EventsPage(QWidget *parent)
 
     QPushButton *ackBtn = new QPushButton(QStringLiteral("确认选中"), filterCard);
     ackBtn->setObjectName("PrimaryBtn");
+    ackBtn->setIcon(Icons::white(QStringLiteral("check-check")));
     QPushButton *closeBtn = new QPushButton(QStringLiteral("关闭选中"), filterCard);
     closeBtn->setObjectName("GhostBtn");
+    closeBtn->setIcon(Icons::gray(QStringLiteral("circle-slash")));
 
     filterLay->addWidget(new QLabel(QStringLiteral("级别"), filterCard));
     filterLay->addWidget(m_levelBox);
@@ -929,7 +997,8 @@ EventsPage::EventsPage(QWidget *parent)
 
     QVBoxLayout *tableLay = nullptr;
     QFrame *tableCard = makeCard(this, &tableLay);
-    tableLay->addWidget(makeCardTitle(QStringLiteral("事件列表"), tableCard));
+    tableLay->addWidget(makeCardHead(QStringLiteral("bell-ring"),
+                                     QStringLiteral("事件列表"), tableCard));
 
     m_model = new EventTableModel(this);
     m_proxy = new EventFilterProxy(this);
